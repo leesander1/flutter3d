@@ -17,7 +17,7 @@ import 'vehicle.dart';
 const double _wheelbase = 3.071;
 const double _axle = _wheelbase / 2;
 const double _r = 0.435, _tyreWidth = 0.285, _track = 0.875;
-const double _noseZ = 2.535, _tailZ = -2.847;
+const double _noseZ = 2.535, _tailZ = -2.7;
 
 /// Matte black: little specular, no reflection.
 final Vector4 escaladeMatteBlack = rgb(0.12, 0.12, 0.125);
@@ -48,13 +48,13 @@ class Escalade extends Vehicle {
       <double>[2.2, 1.04],
       <double>[_axle, 1.045],
       <double>[-_axle, 1.045],
-      <double>[-2.55, 1.03],
-      <double>[-2.75, 0.99],
+      <double>[-2.42, 1.03],
+      <double>[-2.61, 0.99],
       <double>[_tailZ, 0.93],
     ]),
     sill: (z) {
       if (z > 2.2) return 0.45 + (z - 2.2) * 0.15;
-      if (z < -2.4) return 0.45 + (-2.4 - z) * 0.25;
+      if (z < -2.3) return 0.45 + (-2.3 - z) * 0.25;
       return 0.45;
     },
     shoulder: keyed(<List<double>>[
@@ -96,7 +96,7 @@ class Escalade extends Vehicle {
   late final Greenhouse cabin = Greenhouse(
     body: shape,
     frontZ: 1.25,
-    rearZ: -2.8,
+    rearZ: -2.66,
     roof: keyed(<List<double>>[
       <double>[1.25, 1.42],
       <double>[1.0, 1.59],
@@ -105,24 +105,24 @@ class Escalade extends Vehicle {
       <double>[0.0, 1.935],
       <double>[-1.5, 1.942],
       // The roof rounds off over the tailgate.
-      <double>[-2.4, 1.935],
-      <double>[-2.6, 1.9],
-      <double>[-2.73, 1.83],
-      <double>[-2.8, 1.75],
+      <double>[-2.28, 1.935],
+      <double>[-2.47, 1.9],
+      <double>[-2.6, 1.83],
+      <double>[-2.66, 1.75],
     ]),
     baseHalf: keyed(<List<double>>[
       <double>[1.25, 0.97],
       <double>[0.8, 0.99],
       <double>[0.0, 0.995],
-      <double>[-2.4, 0.99],
-      <double>[-2.8, 0.93],
+      <double>[-2.28, 0.99],
+      <double>[-2.66, 0.93],
     ]),
     topHalf: keyed(<List<double>>[
       <double>[1.25, 0.9],
       <double>[0.5, 0.9],
       <double>[0.0, 0.92],
-      <double>[-2.4, 0.91],
-      <double>[-2.8, 0.82],
+      <double>[-2.28, 0.91],
+      <double>[-2.66, 0.82],
     ]),
     corner: 0.09,
   );
@@ -167,7 +167,7 @@ class Escalade extends Vehicle {
         if (s < 0.2) return (p.plastic, rgb(0.04, 0.04, 0.045));
         if (c.y < 0.52) return (p.plastic, null);
         // The deck under the cabin, seen through the glass.
-        if (z < 1.23 && z > -2.78 && c.x.abs() < cabin.baseHalf(z) - 0.02 && s > 0.75) {
+        if (z < 1.23 && z > -2.64 && c.x.abs() < cabin.baseHalf(z) - 0.02 && s > 0.75) {
           return (p.plastic, rgb(0.07, 0.065, 0.06));
         }
         return (p.paint, null);
@@ -182,7 +182,7 @@ class Escalade extends Vehicle {
       cabin.rearZ,
       cabin.frontZ,
       0.04,
-      extra: <double>[_wsTop, 1.14, -0.05, 0.09, -1.28, -1.18, -2.3],
+      extra: <double>[_wsTop, 1.14, -0.05, 0.09, -1.28, -1.18, -2.2],
     );
     final black = rgb(0.02, 0.02, 0.025);
     loftOpen(stations, cabin.section, (z, s, c) {
@@ -199,7 +199,7 @@ class Escalade extends Vehicle {
       if (row > 5) return (p.gloss, black);
       // B and C pillars blacked out; the D pillar in body colour.
       if ((z > -0.05 && z < 0.09) || (z > -1.28 && z < -1.18)) return (p.gloss, black);
-      if (z < -2.3) return (p.paint, null);
+      if (z < -2.2) return (p.paint, null);
       return (p.glass, null);
     }, outwardFrom: Vector3(0, 1.4, 0));
 
@@ -227,8 +227,8 @@ class Escalade extends Vehicle {
 
     // Roof rails.
     for (final x in <double>[0.72, -0.72]) {
-      p.plastic.roundedBox(Vector3(x, 1.985, -1.05), Vector3(0.045, 0.04, 2.7), 0.014, steps: 1);
-      for (final z in <double>[0.25, -2.35]) {
+      p.plastic.roundedBox(Vector3(x, 1.985, -0.98), Vector3(0.045, 0.04, 2.55), 0.014, steps: 1);
+      for (final z in <double>[0.25, -2.2]) {
         p.plastic.box(Vector3(x, 1.96, z), Vector3(0.055, 0.05, 0.16));
       }
     }

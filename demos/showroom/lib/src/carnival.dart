@@ -13,7 +13,7 @@ import 'vehicle.dart';
 
 const double _wheelbase = 3.09;
 const double _axle = _wheelbase / 2;
-const double _r = 0.365, _tyreWidth = 0.235, _track = 0.855;
+const double _r = 0.38, _tyreWidth = 0.245, _track = 0.86;
 const double _noseZ = 2.33, _tailZ = -2.63;
 
 /// Snow White Pearl.
@@ -28,7 +28,7 @@ class Carnival extends Vehicle {
   String get name => '2026 Kia Carnival';
 
   @override
-  String get blurb => 'Snow White Pearl · 3.5 V6 · 19" wheels';
+  String get blurb => 'Snow White Pearl · 3.5 V6 · 20" wheels';
 
   @override
   Vector3 get focus => Vector3(0, 0.85, 0);
@@ -104,11 +104,15 @@ class Carnival extends Vehicle {
     // back the roof rounds over into a leaning rear window rather than
     // ending in a square cut.
     roof: keyed(<List<double>>[
+      // A straight, flat windshield: evenly spaced keys on one line, so the
+      // curve through them has no bow.
       <double>[1.4, 1.17],
-      <double>[1.1, 1.38],
-      <double>[0.75, 1.6],
-      <double>[0.4, 1.74],
+      <double>[1.15, 1.292],
+      <double>[0.9, 1.414],
+      <double>[0.65, 1.536],
+      <double>[0.4, 1.658],
       <double>[_wsTop, 1.78],
+      <double>[0.0, 1.792],
       <double>[-0.3, 1.795],
       <double>[-1.5, 1.8],
       <double>[-2.1, 1.79],
@@ -150,7 +154,7 @@ class Carnival extends Vehicle {
       wheelMesh(
         radius: _r,
         width: _tyreWidth,
-        rimRadius: 0.241,
+        rimRadius: 0.254,
         spokes: 5,
         split: true,
         spokeWidth: 0.03,
