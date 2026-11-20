@@ -7,6 +7,8 @@
 /// D-pillars.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter3d/flutter3d.dart';
 
 import 'loft.dart';
@@ -69,16 +71,16 @@ class Escalade extends Vehicle {
       <double>[0.0, 1.335],
       <double>[_tailZ, 1.34],
     ]),
-    // A long, nearly level hood; behind the cowl the deck sits just under
-    // the beltline.
+    // A long, nearly level hood; behind the cowl the deck drops well under
+    // the window line so it never cuts through the windshield's foot.
     top: keyed(<List<double>>[
       <double>[_noseZ, 1.29],
       <double>[2.4, 1.315],
       <double>[2.0, 1.33],
-      <double>[1.4, 1.335],
-      <double>[1.2, 1.32],
-      <double>[0.0, 1.32],
-      <double>[_tailZ, 1.33],
+      <double>[1.45, 1.335],
+      <double>[1.3, 1.28],
+      <double>[0.0, 1.27],
+      <double>[_tailZ, 1.28],
     ]),
     arches: <Arch>[
       (z: _axle, radius: _r, inner: _track - _tyreWidth / 2 - 0.06),
@@ -182,6 +184,8 @@ class Escalade extends Vehicle {
     final black = rgb(0.02, 0.02, 0.025);
     loftOpen(stations, cabin.section, (z, s, c) {
       final row = cabin.row(s);
+      // The windshield's foot: one dark band across the whole cowl.
+      if (z > 1.14) return (p.plastic, rgb(0.05, 0.05, 0.055));
       if (row < 0.6) return (p.gloss, black); // window seal
       if (z > _wsTop) {
         if (row > 8.5) return z > 1.14 ? (p.plastic, null) : (p.glass, null);
@@ -225,8 +229,15 @@ class Escalade extends Vehicle {
       }
     }
 
-    // A black cowl panel at the windshield's foot.
-    p.dark.box(Vector3(0, 1.345, 1.26), Vector3(1.8, 0.01, 0.18), color: rgb(0.05, 0.05, 0.055));
+    // A black cowl panel lying along the windshield's foot, over the
+    // strip where the glass meets the hood.
+    const c0 = 1.04, c1 = 1.34;
+    final y0 = cabin.roof(c0) + 0.015, y1 = math.max(cabin.roof(c1), shape.top(c1)) + 0.012;
+    final along = Vector3(0, y1 - y0, c1 - c0);
+    p.dark.withTransform(
+        Matrix4.translationValues(0, (y0 + y1) / 2, (c0 + c1) / 2)..rotateX(-math.atan2(along.y, along.z)), () {
+      p.dark.box(Vector3.zero(), Vector3(1.72, 0.012, along.length + 0.04), color: rgb(0.04, 0.04, 0.045));
+    });
 
     // Seats and headrests through the glass, and the dash.
     final hide = rgb(0.1, 0.085, 0.075);
