@@ -43,8 +43,12 @@ class Escalade extends Vehicle {
     noseZ: _noseZ,
     tailZ: _tailZ,
     halfWidth: keyed(<List<double>>[
-      <double>[_noseZ, 0.98],
-      <double>[2.42, 1.02],
+      // The front corners are chamfered back, so the grille stands proud in
+      // the middle and the lamps sit on the angled corners.
+      <double>[_noseZ, 0.74],
+      <double>[2.49, 0.87],
+      <double>[2.43, 0.96],
+      <double>[2.32, 1.01],
       <double>[2.2, 1.04],
       <double>[_axle, 1.045],
       <double>[-_axle, 1.045],
@@ -64,7 +68,8 @@ class Escalade extends Vehicle {
       <double>[_tailZ, 1.25],
     ]),
     belt: keyed(<List<double>>[
-      <double>[_noseZ, 1.37],
+      <double>[_noseZ, 1.33],
+      <double>[2.46, 1.37],
       <double>[2.4, 1.39],
       <double>[1.9, 1.41],
       <double>[1.3, 1.42],
@@ -74,10 +79,13 @@ class Escalade extends Vehicle {
     // A long, nearly level hood; behind the cowl the deck drops well under
     // the window line so it never cuts through the windshield's foot.
     top: keyed(<List<double>>[
-      <double>[_noseZ, 1.38],
-      <double>[2.4, 1.405],
-      <double>[2.0, 1.42],
-      <double>[1.45, 1.425],
+      // The hood crowns in the middle, with a rounded leading edge.
+      <double>[_noseZ, 1.37],
+      <double>[2.47, 1.42],
+      <double>[2.4, 1.44],
+      <double>[2.0, 1.46],
+      <double>[1.6, 1.465],
+      <double>[1.45, 1.45],
       <double>[1.3, 1.37],
       <double>[0.0, 1.36],
       <double>[_tailZ, 1.37],
@@ -91,18 +99,21 @@ class Escalade extends Vehicle {
     shoulderSoft: 0.05,
   );
 
-  static const double _wsTop = 0.4;
+  static const double _wsTop = 0.7;
 
   late final Greenhouse cabin = Greenhouse(
     body: shape,
     frontZ: 1.25,
     rearZ: -2.66,
     roof: keyed(<List<double>>[
+      // A more upright windshield, straight from the cowl to the header.
       <double>[1.25, 1.42],
-      <double>[1.0, 1.59],
-      <double>[0.7, 1.77],
+      <double>[1.1125, 1.54],
+      <double>[0.975, 1.66],
+      <double>[0.8375, 1.78],
       <double>[_wsTop, 1.9],
-      <double>[0.0, 1.935],
+      <double>[0.5, 1.93],
+      <double>[0.0, 1.94],
       <double>[-1.5, 1.942],
       // The roof rounds off over the tailgate.
       <double>[-2.28, 1.935],
@@ -159,7 +170,12 @@ class Escalade extends Vehicle {
   }
 
   void _lowerBody(Parts p) {
-    final stations = stationsBetween(_tailZ, _noseZ, 0.05, extra: shape.archStations());
+    final stations = stationsBetween(
+      _tailZ,
+      _noseZ,
+      0.05,
+      extra: <double>[...shape.archStations(), 2.525, 2.51, 2.49, 2.465, 2.435, 2.4, 2.36],
+    );
     loftMirrored(
       stations,
       shape.section,
@@ -235,13 +251,15 @@ class Escalade extends Vehicle {
 
     // A black cowl panel lying along the windshield's foot, over the
     // strip where the glass meets the hood.
-    const c0 = 1.04, c1 = 1.34;
+    const c0 = 1.15, c1 = 1.34;
     final y0 = cabin.roof(c0) + 0.015, y1 = math.max(cabin.roof(c1), shape.top(c1)) + 0.012;
     final along = Vector3(0, y1 - y0, c1 - c0);
     p.dark.withTransform(
-        Matrix4.translationValues(0, (y0 + y1) / 2, (c0 + c1) / 2)..rotateX(-math.atan2(along.y, along.z)), () {
-      p.dark.box(Vector3.zero(), Vector3(1.72, 0.012, along.length + 0.04), color: rgb(0.04, 0.04, 0.045));
-    });
+      Matrix4.translationValues(0, (y0 + y1) / 2, (c0 + c1) / 2)..rotateX(-math.atan2(along.y, along.z)),
+      () {
+        p.dark.box(Vector3.zero(), Vector3(1.72, 0.012, along.length + 0.04), color: rgb(0.04, 0.04, 0.045));
+      },
+    );
 
     // Seats and headrests through the glass, and the dash.
     final hide = rgb(0.1, 0.085, 0.075);
@@ -260,70 +278,81 @@ class Escalade extends Vehicle {
 
   void _front(Parts p) {
     final face = mirroredOutline(shape.section(_noseZ));
-    // The grille: a tall black mesh flush with the hood line, in a thin
-    // dark-chrome frame.
-    const gt = 1.34, gb = 0.8;
-    decal(p.dark, <Vector2>[Vector2(-0.6, gb), Vector2(0.6, gb), Vector2(0.64, gt), Vector2(-0.64, gt)], shape.onNose);
+    // The grille: a tall black mesh filling the front face up to the hood
+    // line, in a thin dark-chrome frame.
+    const gt = 1.31, gb = 0.8;
+    decal(p.dark, <Vector2>[
+      Vector2(-0.58, gb),
+      Vector2(0.58, gb),
+      Vector2(0.64, gt),
+      Vector2(-0.64, gt),
+    ], shape.onNose);
     for (int row = 0; row < 10; row++) {
-      final y = gb + 0.04 + row * 0.051;
+      final y = gb + 0.04 + row * 0.05;
       for (int k = -8; k <= 8; k++) {
         final x = k * 0.07 + (row.isOdd ? 0.035 : 0);
-        if (x.abs() > 0.56 + (y - gb) * 0.08) continue;
+        if (x.abs() > 0.53 + (y - gb) * 0.1) continue;
         p.chrome.box(Vector3(x, y, _noseZ + 0.006), Vector3(0.05, 0.026, 0.004), color: rgb(0.2, 0.2, 0.21));
       }
     }
     final frame = rgb(0.3, 0.31, 0.33);
     p.chrome.box(Vector3(0, gt + 0.008, _noseZ + 0.006), Vector3(1.3, 0.014, 0.006), color: frame);
-    p.chrome.box(Vector3(0, gb - 0.008, _noseZ + 0.006), Vector3(1.22, 0.014, 0.006), color: frame);
+    p.chrome.box(Vector3(0, gb - 0.008, _noseZ + 0.006), Vector3(1.18, 0.014, 0.006), color: frame);
     for (final side in <double>[1, -1]) {
       p.chrome.withTransform(
-        Matrix4.translationValues(side * 0.627, (gt + gb) / 2, _noseZ + 0.006)..rotateZ(side * 0.083),
+        Matrix4.translationValues(side * 0.612, (gt + gb) / 2, _noseZ + 0.006)..rotateZ(side * 0.118),
         () {
-          p.chrome.box(Vector3.zero(), Vector3(0.014, gt - gb + 0.02, 0.006), color: frame);
+          p.chrome.box(Vector3.zero(), Vector3(0.014, gt - gb + 0.03, 0.006), color: frame);
         },
       );
     }
 
-    // Vertical lamps at the corners: a black housing with two light pipes,
-    // a slim lamp across the top, and a third pipe wrapping round the side.
+    // Lamps on the chamfered corners: a black housing, three vertical light
+    // pipes, a slim lamp along the top and an amber signal.
     for (final side in <double>[1, -1]) {
+      (Vector3, Vector3) on(Vector2 q, double lift) => shape.onSide(q.x, q.y, side, lift);
       decal(
         p.gloss,
-        sided(<Vector2>[Vector2(0.69, 0.88), Vector2(0.94, 0.88), Vector2(0.96, 1.35), Vector2(0.69, 1.35)], side),
-        shape.onNose,
+        <Vector2>[Vector2(2.533, 0.86), Vector2(2.533, 1.32), Vector2(2.34, 1.37), Vector2(2.38, 0.9)],
+        (q) => on(q, 0.004),
+        maxEdge: 0.02,
       );
-      for (final x in <double>[0.75, 0.8]) {
-        p.head.box(Vector3(side * x, 1.1, _noseZ + 0.008), Vector3(0.016, 0.42, 0.006));
+      for (final z in <double>[2.51, 2.47, 2.43]) {
+        decal(
+          p.head,
+          <Vector2>[
+            Vector2(z, 0.93 + (2.51 - z) * 0.3),
+            Vector2(z, 1.29),
+            Vector2(z - 0.012, 1.29),
+            Vector2(z - 0.012, 0.93 + (2.51 - z) * 0.3),
+          ],
+          (q) => on(q, 0.008),
+          maxEdge: 0.02,
+        );
       }
-      p.head.box(Vector3(side * 0.82, 1.325, _noseZ + 0.008), Vector3(0.2, 0.022, 0.006));
-      p.amber.box(Vector3(side * 0.88, 1.0, _noseZ + 0.008), Vector3(0.05, 0.12, 0.006));
       decal(
-        p.gloss,
-        <Vector2>[Vector2(2.53, 0.88), Vector2(2.53, 1.36), Vector2(2.38, 1.38), Vector2(2.42, 0.9)],
-        (q) => shape.onSide(q.x, q.y, side, 0.004),
+        p.head,
+        <Vector2>[Vector2(2.525, 1.3), Vector2(2.525, 1.315), Vector2(2.37, 1.35), Vector2(2.37, 1.335)],
+        (q) => on(q, 0.008),
         maxEdge: 0.02,
       );
       decal(
-        p.head,
-        <Vector2>[Vector2(2.5, 0.92), Vector2(2.5, 1.33), Vector2(2.485, 1.33), Vector2(2.485, 0.92)],
-        (q) => shape.onSide(q.x, q.y, side, 0.008),
+        p.amber,
+        <Vector2>[Vector2(2.4, 0.95), Vector2(2.4, 1.08), Vector2(2.385, 1.08), Vector2(2.385, 0.95)],
+        (q) => on(q, 0.008),
         maxEdge: 0.02,
       );
     }
 
     // Lower bumper: a wide black intake with slats, black plastic below.
     decal(p.dark, <Vector2>[
-      Vector2(-0.8, 0.51),
-      Vector2(0.8, 0.51),
-      Vector2(0.76, 0.72),
-      Vector2(-0.76, 0.72),
+      Vector2(-0.66, 0.51),
+      Vector2(0.66, 0.51),
+      Vector2(0.62, 0.72),
+      Vector2(-0.62, 0.72),
     ], shape.onNose);
     for (int k = 1; k <= 3; k++) {
-      p.chrome.box(
-        Vector3(0, 0.51 + k * 0.052, _noseZ + 0.006),
-        Vector3(1.42, 0.01, 0.004),
-        color: rgb(0.2, 0.2, 0.21),
-      );
+      p.chrome.box(Vector3(0, 0.51 + k * 0.052, _noseZ + 0.006), Vector3(1.2, 0.01, 0.004), color: rgb(0.2, 0.2, 0.21));
     }
     decal(p.dark, clipY(face, 0.51), (q) => shape.onNose(q, 0.002), color: rgb(0.05, 0.05, 0.055));
   }

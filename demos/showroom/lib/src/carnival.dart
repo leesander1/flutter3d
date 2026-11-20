@@ -6,6 +6,8 @@
 /// corner headlamps beside a wide grille, and a full-width tail lamp bar.
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter3d/flutter3d.dart';
 
 import 'loft.dart';
@@ -94,7 +96,7 @@ class Carnival extends Vehicle {
     shoulderSoft: 0.04,
   );
 
-  static const double _wsTop = 0.15;
+  static const double _wsTop = 0.62;
 
   late final Greenhouse cabin = Greenhouse(
     body: shape,
@@ -107,13 +109,13 @@ class Carnival extends Vehicle {
       // A straight, flat windshield: evenly spaced keys on one line, so the
       // curve through them has no bow.
       <double>[1.4, 1.17],
-      <double>[1.15, 1.292],
-      <double>[0.9, 1.414],
-      <double>[0.65, 1.536],
-      <double>[0.4, 1.658],
+      <double>[1.205, 1.3225],
+      <double>[1.01, 1.475],
+      <double>[0.815, 1.6275],
       <double>[_wsTop, 1.78],
-      <double>[0.0, 1.792],
-      <double>[-0.3, 1.795],
+      <double>[0.45, 1.794],
+      <double>[0.0, 1.8],
+      <double>[-0.3, 1.8],
       <double>[-1.5, 1.8],
       <double>[-2.1, 1.79],
       <double>[-2.3, 1.765],
@@ -199,6 +201,8 @@ class Carnival extends Vehicle {
     final black = rgb(0.025, 0.025, 0.03);
     loftOpen(stations, cabin.section, (z, s, c) {
       final row = cabin.row(s);
+      // The windshield's foot: one dark band across the whole cowl.
+      if (z > 1.3) return (p.plastic, rgb(0.05, 0.05, 0.055));
       if (row < 0.6) return (p.gloss, black); // window seal
       if (z > _wsTop) {
         // Windshield (black along the cowl), A-pillars, front side glass.
@@ -245,8 +249,15 @@ class Carnival extends Vehicle {
     p.paint.roundedBox(Vector3(0, t + 0.005, -2.36), Vector3(1.42, 0.04, 0.2), 0.018, steps: 1);
     p.tail.box(Vector3(0, t - 0.03, -2.44), Vector3(0.46, 0.012, 0.01));
 
-    // A black cowl panel at the windshield's foot.
-    p.dark.box(Vector3(0, 1.172, 1.47), Vector3(1.6, 0.01, 0.18), color: rgb(0.05, 0.05, 0.055));
+    // A black cowl panel lying along the windshield's foot, over the strip
+    // where the glass meets the hood.
+    const c0 = 1.27, c1 = 1.5;
+    final y0 = cabin.roof(c0) + 0.012, y1 = math.max(cabin.roof(c1), shape.top(c1)) + 0.01;
+    final along = Vector3(0, y1 - y0, c1 - c0);
+    p.dark.withTransform(
+      Matrix4.translationValues(0, (y0 + y1) / 2, (c0 + c1) / 2)..rotateX(-math.atan2(along.y, along.z)),
+      () => p.dark.box(Vector3.zero(), Vector3(1.6, 0.012, along.length + 0.04), color: rgb(0.04, 0.04, 0.045)),
+    );
 
     // Roof rails.
     for (final x in <double>[0.66, -0.66]) {
