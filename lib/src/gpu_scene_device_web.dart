@@ -1274,7 +1274,9 @@ class GpuSceneDevice {
   /// and mesh layout).
   JSObject _skinVertsOf(DrawCommand cmd, int vertices) {
     final skin = cmd.skin!;
-    var g = _skinVerts[skin];
+    // Keyed by the weights list, so skins sharing one (several players
+    // drawn from one mesh) share one upload.
+    var g = _skinVerts[skin.weights];
     if (g == null || g.vertices != vertices) {
       g?.buffer.callMethod<JSAny?>('destroy'.toJS);
       final data = packSceneSkin(cmd.mesh, skin);
@@ -1283,7 +1285,7 @@ class GpuSceneDevice {
         'usage': 0x20 | 0x8,
       });
       if (data.isNotEmpty) _queue.callMethod<JSAny?>('writeBuffer'.toJS, buffer, 0.toJS, data.toJS);
-      g = _skinVerts[skin] = _GpuSkin(buffer, vertices);
+      g = _skinVerts[skin.weights] = _GpuSkin(buffer, vertices);
     }
     return g.buffer;
   }

@@ -196,20 +196,27 @@ class GpuSceneDevice {
   /// [cmd]'s skin's joints and weights (uploaded once per skin and mesh).
   gpu.BufferView _skinVertsOf(DrawCommand cmd, int vertices) {
     final skin = cmd.skin!;
-    var g = _skinVerts[skin];
+    // Keyed by the weights list, so skins sharing one (several players
+    // drawn from one mesh) share one upload.
+    var g = _skinVerts[skin.weights];
     if (g == null || g.vertices != vertices) {
       final data = packSceneSkin(cmd.mesh, skin);
       final bytes = data.isEmpty ? 4 : data.lengthInBytes;
       final b = _context.createDeviceBuffer(gpu.StorageMode.hostVisible, bytes);
       if (data.isNotEmpty) b.overwrite(ByteData.sublistView(data));
-      g = _skinVerts[skin] = _GpuSkin(gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: bytes), vertices);
+      g = _skinVerts[skin.weights] = _GpuSkin(gpu.BufferView(b, offsetInBytes: 0, lengthInBytes: bytes), vertices);
     }
     return g.view;
   }
 
+  late final gpu.HostBuffer _host = _context.createHostBuffer(blockLengthInBytes: 4 << 20);
+
   /// [skin]'s joint matrices for this frame, padded to the block's size.
-  gpu.BufferView _skinMatrices(gpu.HostBuffer host, SkinnedMesh skin, Map<SkinnedMesh, gpu.BufferView> done) {
-    return done[skin] ??= () {
+  /// Skins posed by one entity's pose on one skeleton (the layers of one
+  /// character) have the same matrices, so they share one block.
+  gpu.BufferView _skinMatrices(gpu.HostBuffer host, SkinnedMesh skin, Map<Object, gpu.BufferView> done) {
+    final Object key = skin.poseFrom != null && skin.offset == null ? (skin.poseFrom!, skin.skeleton) : skin;
+    return done[key] ??= () {
       final block = Float32List(kSceneSkinBytes ~/ 4);
       final m = skin.skinMatrices;
       if (m != null) block.setRange(0, m.length.clamp(0, block.length), m);
@@ -439,7 +446,12 @@ class GpuSceneDevice {
       int width, int height) {
     _resize(width, height);
     final frame = _surface!.acquireNextFrame();
-    final host = _context.createHostBuffer();
+    // One bump allocator for the per-frame uniforms, reused frame after frame
+    // (it cycles its blocks through the frames in flight). A frame that
+    // outgrows a block makes Flutter GPU allocate another every frame
+    // without reuse, which leaks until textures fail to upload, so the
+    // blocks are large and skins share their joint blocks (below).
+    final host = _host..reset();
 
     packSceneFrame(_frameData, commands, settings);
     final frameView = host.emplace(ByteData.sublistView(_frameData));
@@ -456,7 +468,7 @@ class GpuSceneDevice {
     final casters = <_Item>[];
     final view = Frustum.fromMatrix(settings.viewProjection);
     var culled = 0, copies = 0;
-    final skins = <SkinnedMesh, gpu.BufferView>{};
+    final skins = <Object, gpu.BufferView>{};
     var most = 0;
     for (final cmd in commands) {
       final mesh = _meshes[cmd.mesh] ??= _upload(cmd.mesh);
