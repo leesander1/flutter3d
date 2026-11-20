@@ -1,0 +1,8 @@
+build/
+.dart_tool/
+.pub/
+pubspec.lock
+.idea/
+*.iml
+.DS_Store
+.claude/

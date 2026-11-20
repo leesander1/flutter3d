@@ -1,0 +1,12 @@
+analyzer:
+  exclude:
+    - build/**
+    # Separate packages with their own dependencies; each is analysed from
+    # its own folder (see .github/workflows/ci.yml).
+    - demos/**
+    - templates/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    - prefer_single_quotes

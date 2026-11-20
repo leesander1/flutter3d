@@ -1,0 +1,24 @@
+# Flutter/Dart build artifacts
+build/
+.dart_tool/
+.pub/
+.pub-cache/
+.coverage/
+
+# Engine dev logs
+flutter_*.log
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+
+# Test / coverage
+coverage/
+*.g.dart
+
+# Polis lives in its own git repo (leesander1/polis.git)
+polis/
+
+# Claude Code local settings
+.claude/

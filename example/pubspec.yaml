@@ -1,0 +1,27 @@
+name: flutter3d_example
+description: >-
+  Example app for flutter3d: an isometric sandbox grid with tap-to-tile input,
+  driven by the engine's scene graph + ECS + lockstep loop.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter3d:
+    path: ..
+  material_ui: ^1.11.1
+  vector_math: ^2.1.4
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

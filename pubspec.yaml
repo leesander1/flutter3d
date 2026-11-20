@@ -1,0 +1,33 @@
+name: flutter3d
+description: >
+  A from-scratch 3D game engine for Flutter: GPU and canvas renderers,
+  physics, glTF import and deterministic lockstep multiplayer.
+version: 0.1.0
+repository: https://github.com/leesander1/flutter3d
+publish_to: none
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_gpu:
+    sdk: flutter
+  material_ui: ^1.11.1
+  vector_math: ^2.1.4
+  web: ^1.1.0
+
+flutter:
+  # The compiled Flutter GPU shader bundle produced by `shaders/build_bundle.sh`.
+  # The native GPU scene device loads it with `gpu.ShaderLibrary.fromAsset`.
+  # Regenerate it after editing shaders/scene*.vert|frag.
+  assets:
+    - shaders/scene.ipsb
+
+dev_dependencies:
+  flutter_lints: ^4.0.0
+  flutter_test:
+    sdk: flutter
+  test: ^1.31.1

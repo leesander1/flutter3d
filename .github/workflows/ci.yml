@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the project is built with, so a new
+          # stable release (and its deprecations) can't fail CI unannounced.
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+      - run: flutter pub get
+      # Any analyzer issue, infos included, fails the build.
+      - run: flutter analyze --fatal-infos
+      - run: flutter test
+      - name: Render benchmark (printed, not gated)
+        run: flutter test tool/bench_render_test.dart
+
+  template:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the project is built with, so a new
+          # stable release (and its deprecations) can't fail CI unannounced.
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+      - working-directory: templates/rts_game
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+
+  example:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the project is built with, so a new
+          # stable release (and its deprecations) can't fail CI unannounced.
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+      - working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter test
+
+  demos:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        demo: [gladiator_cluster, aurora_web]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version the project is built with, so a new
+          # stable release (and its deprecations) can't fail CI unannounced.
+          channel: stable
+          flutter-version: 3.50.0
+          cache: true
+      - working-directory: demos/${{ matrix.demo }}
+        run: |
+          flutter pub get
+          flutter analyze --fatal-infos
+          flutter build web --release

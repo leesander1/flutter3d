@@ -1,0 +1,30 @@
+name: rts_game
+description: >
+  A real-time strategy game on the flutter3d engine: deterministic
+  lockstep simulation, AI skirmish and live PvP. Web + native.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  audioplayers: ^6.8.1
+  flutter:
+    sdk: flutter
+  flutter3d:
+    path: ../..
+  material_ui: ^1.11.1
+  vector_math: ^2.1.4
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sfx/
