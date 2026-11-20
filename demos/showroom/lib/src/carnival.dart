@@ -14,7 +14,7 @@ import 'vehicle.dart';
 const double _wheelbase = 3.09;
 const double _axle = _wheelbase / 2;
 const double _r = 0.365, _tyreWidth = 0.235, _track = 0.855;
-const double _noseZ = 2.43, _tailZ = -2.63;
+const double _noseZ = 2.33, _tailZ = -2.63;
 
 /// Snow White Pearl.
 final Vector4 carnivalWhite = rgb(0.93, 0.93, 0.915);
@@ -40,9 +40,13 @@ class Carnival extends Vehicle {
     noseZ: _noseZ,
     tailZ: _tailZ,
     halfWidth: keyed(<List<double>>[
-      <double>[_noseZ, 0.9],
-      <double>[2.33, 0.965],
-      <double>[2.08, 0.985],
+      // The nose's corners round back over its last quarter metre, so the
+      // front face is not a flat slab with sharp edges.
+      <double>[_noseZ, 0.8],
+      <double>[2.29, 0.885],
+      <double>[2.23, 0.935],
+      <double>[2.14, 0.965],
+      <double>[2.0, 0.985],
       <double>[_axle, 0.997],
       <double>[-_axle, 0.997],
       <double>[-2.3, 0.985],
@@ -50,24 +54,24 @@ class Carnival extends Vehicle {
       <double>[_tailZ, 0.88],
     ]),
     sill: (z) {
-      if (z > 2.0) return 0.29 + (z - 2.0) * 0.14;
+      if (z > 1.95) return 0.29 + (z - 1.95) * 0.15;
       if (z < -2.25) return 0.29 + (-2.25 - z) * 0.3;
       return 0.29;
     },
     shoulder: keyed(<List<double>>[
-      <double>[_noseZ, 0.86],
-      <double>[2.2, 0.92],
+      <double>[_noseZ, 0.9],
+      <double>[2.1, 0.94],
       <double>[1.6, 0.96],
       <double>[-1.0, 0.99],
       <double>[_tailZ, 1.0],
     ]),
-    // A short hood that climbs in one straight line from the nose to the
-    // windshield's foot, so hood and windshield read as one slope; the
-    // beltline then runs almost level.
+    // A short overhang and a tall, blunt nose; the hood climbs from it to
+    // the windshield's foot near the front axle, and the beltline then runs
+    // almost level.
     belt: keyed(<List<double>>[
-      <double>[_noseZ, 0.98],
-      <double>[2.0, 1.08],
-      <double>[1.7, 1.14],
+      <double>[_noseZ, 1.03],
+      <double>[2.0, 1.1],
+      <double>[1.7, 1.15],
       <double>[1.4, 1.17],
       <double>[0.0, 1.18],
       <double>[-1.5, 1.2],
@@ -75,9 +79,9 @@ class Carnival extends Vehicle {
       <double>[_tailZ, 1.2],
     ]),
     top: keyed(<List<double>>[
-      <double>[_noseZ, 0.99],
-      <double>[2.0, 1.095],
-      <double>[1.7, 1.15],
+      <double>[_noseZ, 1.04],
+      <double>[2.0, 1.115],
+      <double>[1.7, 1.16],
       <double>[1.45, 1.165],
       <double>[1.3, 1.155],
       <double>[0.0, 1.16],
@@ -162,7 +166,12 @@ class Carnival extends Vehicle {
   }
 
   void _lowerBody(Parts p) {
-    final stations = stationsBetween(_tailZ, _noseZ, 0.05, extra: shape.archStations());
+    final stations = stationsBetween(
+      _tailZ,
+      _noseZ,
+      0.05,
+      extra: <double>[...shape.archStations(), 2.32, 2.305, 2.29, 2.27, 2.245, 2.215, 2.18],
+    );
     loftMirrored(
       stations,
       shape.section,
@@ -260,18 +269,18 @@ class Carnival extends Vehicle {
   void _front(Parts p) {
     final face = mirroredOutline(shape.section(_noseZ));
     // A wide black grille with a chrome lattice.
-    final grille = <Vector2>[Vector2(-0.64, 0.5), Vector2(0.64, 0.5), Vector2(0.68, 0.88), Vector2(-0.68, 0.88)];
+    final grille = <Vector2>[Vector2(-0.6, 0.5), Vector2(0.6, 0.5), Vector2(0.64, 0.93), Vector2(-0.64, 0.93)];
     decal(p.dark, grille, shape.onNose);
-    for (int row = 0; row < 6; row++) {
+    for (int row = 0; row < 7; row++) {
       final y = 0.54 + row * 0.058;
       for (int k = -6; k <= 6; k++) {
         final x = k * 0.1 + (row.isOdd ? 0.05 : 0);
-        if (x.abs() > 0.6) continue;
+        if (x.abs() > 0.56) continue;
         p.chrome.box(Vector3(x, y, _noseZ + 0.006), Vector3(0.06, 0.008, 0.004));
       }
     }
     // A chrome line across the top of the grille.
-    p.chrome.box(Vector3(0, 0.9, _noseZ + 0.005), Vector3(1.32, 0.012, 0.006));
+    p.chrome.box(Vector3(0, 0.95, _noseZ + 0.005), Vector3(1.24, 0.012, 0.006));
     // Lower bumper: a black intake.
     decal(p.dark, <Vector2>[
       Vector2(-0.55, 0.41),
@@ -286,27 +295,26 @@ class Carnival extends Vehicle {
     for (final side in <double>[1, -1]) {
       decal(
         p.gloss,
-        sided(<Vector2>[Vector2(0.71, 0.54), Vector2(0.86, 0.52), Vector2(0.88, 0.94), Vector2(0.73, 0.93)], side),
+        sided(<Vector2>[Vector2(0.67, 0.54), Vector2(0.79, 0.53), Vector2(0.78, 0.98), Vector2(0.69, 0.98)], side),
         shape.onNose,
       );
       decal(
         p.gloss,
-        <Vector2>[Vector2(2.42, 0.53), Vector2(2.42, 0.94), Vector2(2.22, 0.99), Vector2(2.3, 0.66)],
+        <Vector2>[Vector2(2.325, 0.53), Vector2(2.325, 0.99), Vector2(2.1, 1.04), Vector2(2.18, 0.66)],
         (q) => shape.onSide(q.x, q.y, side, 0.004),
         maxEdge: 0.02,
       );
       decal(
         p.head,
-        <Vector2>[Vector2(2.4, 0.57), Vector2(2.41, 0.93), Vector2(2.27, 0.965), Vector2(2.38, 0.87)],
+        <Vector2>[Vector2(2.24, 0.57), Vector2(2.25, 0.98), Vector2(2.14, 1.015), Vector2(2.22, 0.92)],
         (q) => shape.onSide(q.x, q.y, side, 0.008),
         maxEdge: 0.02,
       );
       for (int k = 0; k < 4; k++) {
-        final y = 0.6 + k * 0.08;
-        p.head.box(Vector3(side * 0.79, y, _noseZ + 0.008), Vector3(0.1, 0.05, 0.006));
+        final y = 0.62 + k * 0.088;
+        p.head.box(Vector3(side * 0.73, y, _noseZ + 0.008), Vector3(0.08, 0.05, 0.006));
       }
-      p.head.box(Vector3(side * 0.855, 0.73, _noseZ + 0.008), Vector3(0.012, 0.38, 0.006));
-      p.amber.box(Vector3(side * 0.76, 0.45, _noseZ + 0.008), Vector3(0.1, 0.02, 0.006));
+      p.amber.box(Vector3(side * 0.66, 0.45, _noseZ + 0.008), Vector3(0.1, 0.02, 0.006));
     }
   }
 
