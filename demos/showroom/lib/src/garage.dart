@@ -1,0 +1,17 @@
+/// The vehicles on show, in the order the showroom lists them.
+library;
+
+import 'package:flutter3d/flutter3d.dart';
+
+import 'carnival.dart';
+import 'escalade.dart';
+import 'vehicle.dart';
+
+/// A vehicle the showroom can build: a file-name [id], a short [label]
+/// for the picker, and how to make it in a scene.
+typedef GarageEntry = ({String id, String label, Vehicle Function(Scene3D scene) make});
+
+final List<GarageEntry> kGarage = <GarageEntry>[
+  (id: 'carnival', label: 'Carnival', make: Carnival.new),
+  (id: 'escalade', label: 'Escalade', make: Escalade.new),
+];

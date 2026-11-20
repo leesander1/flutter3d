@@ -110,6 +110,13 @@ Vehicle, Off-Road and Trail pages. The truck is modelled in code in
 | --- | --- | --- |
 | ![Doors and top removed](docs/media/doors-off.png) | ![Off-road page](docs/media/offroad.png) | ![Trail map page](docs/media/trail.png) |
 
+### Showroom ([`demos/showroom`](demos/showroom/README.md))
+
+A turntable studio of vehicles modelled in code by lofting cross-sections:
+a white 2026 Kia Carnival and a matte black 2025 Cadillac Escalade.
+
+![The Carnival in the showroom](docs/media/showroom.png)
+
 ### Aurora ([`demos/aurora_web`](demos/README.md))
 
 A scroll-driven 3D web page: one scene fixed behind ordinary scrolling
