@@ -72,19 +72,30 @@ float lightReaching(vec3 world, vec3 n, float viewDepth) {
     if (k < count - 1 && viewDepth >= frame.splits[k]) k++;
   }
   if (viewDepth >= frame.splits[k]) return 1.0; // beyond the last cascade
-  vec4 lp = frame.cascades[k] * vec4(world + n * frame.offsets[k], 1.0);
+  // Push the sample out along the normal, further where the surface turns
+  // edge-on to the light (where a fixed offset leaves speckled acne).
+  float cosL = clamp(dot(n, -frame.shadowDir.xyz), 0.0, 1.0);
+  float slope = sqrt(1.0 - cosL * cosL);
+  vec4 lp = frame.cascades[k] * vec4(world + n * (frame.offsets[k] * (1.0 + 2.0 * slope)), 1.0);
   vec2 uv = vec2(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
   float depth = (lp.z + lp.w) * 0.5;
   if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 || depth >= 1.0) return 1.0;
   float size = frame.shadowMap.y;
   vec2 atlas = vec2(size * float(count), size);
   vec2 cell = vec2(float(k) * size, 0.0);
-  vec2 at = floor(uv * size);
+  // A 3x3 texel average slid by the point's position between texels (4x4
+  // tests, the outer ones weighted by how far in it is), so a shadow edge
+  // blends smoothly instead of stepping texel by texel.
+  vec2 t = uv * size - 0.5;
+  vec2 at = floor(t);
+  vec2 f = t - at;
   float lit = 0.0;
-  for (int y = -1; y <= 1; y++) {
-    for (int x = -1; x <= 1; x++) {
+  for (int y = -1; y <= 2; y++) {
+    float wy = y == -1 ? 1.0 - f.y : (y == 2 ? f.y : 1.0);
+    for (int x = -1; x <= 2; x++) {
+      float wx = x == -1 ? 1.0 - f.x : (x == 2 ? f.x : 1.0);
       vec2 p = clamp(at + vec2(float(x), float(y)), vec2(0.0), vec2(size - 1.0)) + cell;
-      if (depth - 0.0015 <= texture(shadowTex, (p + 0.5) / atlas).r) lit += 1.0;
+      if (depth - 0.0015 <= texture(shadowTex, (p + 0.5) / atlas).r) lit += wx * wy;
     }
   }
   return 1.0 - frame.shadowMap.w * (1.0 - lit / 9.0);

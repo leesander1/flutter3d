@@ -313,19 +313,33 @@ fn lightReaching(world: vec3f, n: vec3f, viewDepth: f32) -> f32 {
     k++;
   }
   if (viewDepth >= frame.splits[k]) { return 1.0; } // beyond the last cascade
-  let lp = frame.cascades[k] * vec4f(world + n * frame.offsets[k], 1.0);
+  // Push the sample out along the normal, further where the surface turns
+  // edge-on to the light (where a fixed offset leaves speckled acne).
+  let cosL = clamp(dot(n, -frame.shadowDir.xyz), 0.0, 1.0);
+  let slope = sqrt(1.0 - cosL * cosL);
+  let lp = frame.cascades[k] * vec4f(world + n * (frame.offsets[k] * (1.0 + 2.0 * slope)), 1.0);
   let uv = vec2f(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
   let depth = (lp.z + lp.w) * 0.5;
   if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0 || depth >= 1.0) { return 1.0; }
   let size = frame.shadowMap.y;
-  let at = vec2i(uv * size);
+  // A 3x3 texel average slid by the point's position between texels (4x4
+  // tests, the outer ones weighted by how far in it is), so a shadow edge
+  // blends smoothly instead of stepping texel by texel.
+  let t = uv * size - 0.5;
+  let fl = floor(t);
+  let f = t - fl;
+  let at = vec2i(fl);
   let top = i32(size) - 1;
   let cell = vec2i(k * i32(size), 0);
   var lit = 0.0;
-  for (var y = -1; y <= 1; y++) {
-    for (var x = -1; x <= 1; x++) {
+  for (var y = -1; y <= 2; y++) {
+    var wy = 1.0;
+    if (y == -1) { wy = 1.0 - f.y; } else if (y == 2) { wy = f.y; }
+    for (var x = -1; x <= 2; x++) {
+      var wx = 1.0;
+      if (x == -1) { wx = 1.0 - f.x; } else if (x == 2) { wx = f.x; }
       let p = clamp(at + vec2i(x, y), vec2i(0), vec2i(top)) + cell;
-      if (depth - 0.0015 <= textureLoad(shadowTex, p, 0).r) { lit += 1.0; }
+      if (depth - 0.0015 <= textureLoad(shadowTex, p, 0).r) { lit += wx * wy; }
     }
   }
   return 1.0 - frame.shadowMap.w * (1.0 - lit / 9.0);
