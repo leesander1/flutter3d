@@ -98,7 +98,14 @@ float lightReaching(vec3 world, vec3 n, float viewDepth) {
       if (depth - 0.0015 <= texture(shadowTex, (p + 0.5) / atlas).r) lit += wx * wy;
     }
   }
-  return 1.0 - frame.shadowMap.w * (1.0 - lit / 9.0);
+  float shade = frame.shadowMap.w * (1.0 - lit / 9.0);
+  // Fade out toward the edge of the outermost box, so a shadow crossing it
+  // (a car driving out of range) dissolves instead of popping off.
+  if (k == count - 1) {
+    vec2 e = min(uv, 1.0 - uv);
+    shade *= clamp(min(e.x, e.y) * 8.0, 0.0, 1.0);
+  }
+  return 1.0 - shade;
 }
 
 void main() {

@@ -342,7 +342,14 @@ fn lightReaching(world: vec3f, n: vec3f, viewDepth: f32) -> f32 {
       if (depth - 0.0015 <= textureLoad(shadowTex, p, 0).r) { lit += wx * wy; }
     }
   }
-  return 1.0 - frame.shadowMap.w * (1.0 - lit / 9.0);
+  var shade = frame.shadowMap.w * (1.0 - lit / 9.0);
+  // Fade out toward the edge of the outermost box, so a shadow crossing it
+  // (a car driving out of range) dissolves instead of popping off.
+  if (k == count - 1) {
+    let e = min(uv, vec2f(1.0) - uv);
+    shade *= clamp(min(e.x, e.y) * 8.0, 0.0, 1.0);
+  }
+  return 1.0 - shade;
 }
 
 @fragment
