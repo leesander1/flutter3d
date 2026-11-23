@@ -362,16 +362,35 @@ class GpuSceneDevice {
     _height = height;
     final surface = _surface;
     if (surface == null) {
-      _surface = _context.createImageSurface(width, height);
+      _surface = _createSurface(width, height);
     } else {
       surface.resize(width, height);
     }
     _color = _samples > 1
         ? _context.createTexture(gpu.StorageMode.deviceTransient, width, height,
-            sampleCount: _samples, format: _context.defaultColorFormat)
+            sampleCount: _samples, format: _surface!.format)
         : null;
     _depth = _context.createTexture(gpu.StorageMode.deviceTransient, width, height,
         sampleCount: _samples, format: _context.defaultDepthStencilFormat);
+  }
+
+  /// The surface frames are drawn into, in a plain 8-bit colour format.
+  ///
+  /// The context's default colour format follows the display, and on an
+  /// iPhone with a wide-colour (Display P3) screen it is a 10-bit format the
+  /// image surface does not take ("Unsupported GpuSurface pixel format"),
+  /// which left every view on the canvas device. So ask for the formats an
+  /// image surface supports first, and the default only as a last resort.
+  gpu.GpuImageSurface _createSurface(int width, int height) {
+    Object? error;
+    for (final f in <gpu.PixelFormat?>[gpu.PixelFormat.b8g8r8a8UNormInt, gpu.PixelFormat.r8g8b8a8UNormInt, null]) {
+      try {
+        return _context.createImageSurface(width, height, format: f);
+      } catch (e) {
+        error = e;
+      }
+    }
+    throw error ?? StateError('no image surface format');
   }
 
   _GpuMesh _upload(Mesh mesh) {
