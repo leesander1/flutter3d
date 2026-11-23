@@ -14,6 +14,7 @@
 /// See docs/MODELING.md.
 library;
 
+export 'flutter3d.dart';
 export 'modeling.dart';
 export 'src/bench/model_bench.dart';
 export 'src/bench/studio.dart';
