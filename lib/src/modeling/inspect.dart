@@ -46,12 +46,12 @@ ModelStats measureModel(Scene3D scene, Entity root) {
   var triangles = 0, meshes = 0;
   final lo = Vector3.all(double.infinity), hi = Vector3.all(-double.infinity);
   for (final e in subtreeOf(world, root)) {
-    final r = world.componentOf<MeshRender>(e);
-    if (r == null || r.mesh.vertexCount == 0 || world.componentOf<Hidden>(e) != null) continue;
+    final mesh = drawnMeshOf(world, e);
+    if (mesh == null || mesh.vertexCount == 0 || world.componentOf<Hidden>(e) != null) continue;
     meshes++;
-    triangles += r.mesh.vertexCount ~/ 3;
+    triangles += (mesh.indexData?.length ?? mesh.vertexCount) ~/ 3;
     final m = worldMatrixOf(world, e).storage;
-    final p = r.mesh.positionData;
+    final p = mesh.positionData;
     for (int i = 0; i < p.length; i += 3) {
       final x = p[i], y = p[i + 1], z = p[i + 2];
       final wx = m[0] * x + m[4] * y + m[8] * z + m[12];

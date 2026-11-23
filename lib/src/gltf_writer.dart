@@ -29,6 +29,7 @@ import 'ecs.dart';
 import 'mesh.dart';
 import 'model_loader.dart' show MeshRender;
 import 'scene3d.dart';
+import 'skinning.dart' show SkinnedMesh;
 import 'surface.dart';
 import 'transform.dart';
 
@@ -60,6 +61,12 @@ List<Entity> subtreeOf(World world, [Entity? root]) {
   }
   return out;
 }
+
+/// The mesh [e] draws: its `MeshRender`'s, or for a skinned mesh not yet
+/// posed (no `MeshRender` until the skinning system first runs) the mesh
+/// in its rest pose. Null if it draws nothing.
+Mesh? drawnMeshOf(World world, Entity e) =>
+    world.componentOf<MeshRender>(e)?.mesh ?? world.componentOf<SkinnedMesh>(e)?.mesh;
 
 /// The matrix taking [e]'s local space to world space (its transform and
 /// its parents').
@@ -138,8 +145,8 @@ Uint8List exportGlb(Scene3D scene, {Entity? root, String generator = 'flutter3d'
   // that draws the same combination (the wheels).
   final shared = <(Mesh, Surface?, String), int>{};
 
-  int meshFor(Mesh mesh, Surface? surface, MeshRender render) {
-    final tint = render.tint;
+  int meshFor(Mesh mesh, Surface? surface, MeshRender? render) {
+    final tint = render?.tint;
     final key = (mesh, surface, tint == null ? '' : tint.storage.join(','));
     final known = shared[key];
     if (known != null) return known;
@@ -254,9 +261,9 @@ Uint8List exportGlb(Scene3D scene, {Entity? root, String generator = 'flutter3d'
       if (q.w < 0.9999999) node['rotation'] = <double>[q.x, q.y, q.z, q.w];
       if ((sc - Vector3.all(1)).length2 > 0) node['scale'] = <double>[sc.x, sc.y, sc.z];
     }
-    final render = world.componentOf<MeshRender>(e);
-    if (render != null && render.mesh.vertexCount > 0 && world.componentOf<Hidden>(e) == null) {
-      node['mesh'] = meshFor(render.mesh, world.componentOf<Surface>(e), render);
+    final drawn = drawnMeshOf(world, e);
+    if (drawn != null && drawn.vertexCount > 0 && world.componentOf<Hidden>(e) == null) {
+      node['mesh'] = meshFor(drawn, world.componentOf<Surface>(e), world.componentOf<MeshRender>(e));
     }
     nodes.add(node);
     final parent = world.componentOf<Parent>(e)?.entity;
