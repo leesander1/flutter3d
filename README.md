@@ -343,6 +343,8 @@ deterministic, which rules out three things:
 
 - [docs/STATUS.md](docs/STATUS.md): what is verified, the known gaps, and
   what's next.
+- [docs/MODELING.md](docs/MODELING.md): building 3D models in code (for
+  people and AI agents), with worked examples in `demos/showroom`.
 - [docs/PHYSICS.md](docs/PHYSICS.md): physics design and API.
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): the authoritative-server wire
   protocol.

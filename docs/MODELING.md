@@ -1,0 +1,344 @@
+# Building 3D models in code with flutter3d
+
+A guide for AI agents (and people) who build 3D models for flutter3d apps.
+Every model in this repository is Dart code that builds meshes: no
+Blender, no asset files. This guide covers the conventions, the tools,
+the workflow that produces good results, and the mistakes that have cost
+real debugging time.
+
+The worked examples are in `demos/showroom/lib/src/`:
+
+| File | What it shows |
+| --- | --- |
+| `airplane.dart` | A light airplane: a lofted fuselage, wings and tail from an airfoil, gear in fairings, a spinning propeller, navigation lights and strobes. |
+| `fire_truck.dart` | A fire engine: a boxy body from side-view outlines with wheel arches cut in, roll-up doors, a pump panel, ladders, dual rear wheels and flashing warning lights. |
+| `carnival.dart`, `escalade.dart` | Cars: a lofted lower body (`Hull`), a greenhouse, decals for lamps and trim, matched to reference photos. |
+| `vehicle.dart`, `loft.dart`, `shapes.dart` | The shared helpers described below. |
+
+Run the showroom to see them all: `cd demos/showroom && flutter run`.
+
+---
+
+## 1. The basics
+
+A model is one or more `Mesh`es, each added to a `Scene3D` as an entity
+with a `Surface` (its material). `MeshBuilder` makes meshes from shapes.
+
+```dart
+import 'package:flutter3d/flutter3d.dart';
+
+final scene = Scene3D(
+  camera: Camera(fovDegrees: 35, near: 0.2, far: 200),
+  ambient: 0.35,
+  lights: <Light>[Light.directional(direction: Vector3(0.5, 0.8, 0.6), intensity: 0.6)],
+);
+
+final b = MeshBuilder()..color = Vector4(0.6, 0.05, 0.05, 1); // default colour
+b.roundedBox(Vector3(0, 0.6, 0), Vector3(1.8, 0.8, 4.2), 0.08, steps: 2);
+b.cylinder(Vector3(0, 1.2, 0), 0.1, 0.5, color: Vector4(0.7, 0.7, 0.72, 1));
+
+final root = scene.group();                       // move/turn this to place the model
+scene.add(b.build(), parent: root, surface: Surface(specular: 0.8, shininess: 90));
+```
+
+Show it with `Scene3DView(scene: scene, orbit: OrbitController(...),
+onFrame: (dt) { ... })`.
+
+### Conventions (follow them)
+
+- **Units are metres.** Use real dimensions: a car is about 4.8 m long, a
+  door handle about 0.15 m. Real sizes make lighting, shadows, camera
+  distances and depth precision behave.
+- **Axes:** +y is up, +z is forward (the front of the vehicle), +x is the
+  vehicle's **left** side.
+- **Origin:** on the ground. For a vehicle, midway between the axles (or
+  under the wing for an aircraft), so `y = 0` is the ground plane.
+- **Constants first.** Put the key dimensions (length, width, height,
+  wheelbase, wheel radius, track) at the top of the file as named
+  constants and build everything from them.
+
+---
+
+## 2. The workflow that works
+
+1. **Gather reference.** Find the real dimensions and look at photos from
+   the side, front, back and three-quarter views. Write the numbers down
+   as constants. When matching photos, use a known length (the
+   wheelbase) as the scale.
+2. **Block out at true scale.** Rough boxes and cylinders for the main
+   masses. Check the silhouette from the side and front before any
+   detail.
+3. **Shape the main surfaces** with the right technique (section 4): a
+   loft for curved bodies, an extruded side outline for boxy ones, a lathe
+   for round parts.
+4. **Split by material.** One `MeshBuilder` per material (paint, glass,
+   chrome, rubber, lamps); each becomes one mesh with its own `Surface`.
+5. **Add detail**: lamps, trim, panel lines, handles, mirrors, interior
+   shapes seen through glass.
+6. **Moving parts** go on their own child entities, pivoted where they
+   turn (section 6).
+7. **Check it on the GPU device** (section 8), from every side, close up
+   and far away. Count the triangles.
+8. **Iterate against the reference.** Compare side by side and fix the
+   biggest difference first: proportions before details.
+
+---
+
+## 3. The toolbox
+
+### `MeshBuilder` (in the engine)
+
+| Call | Makes |
+| --- | --- |
+| `box(center, size)` | An axis-aligned box. |
+| `roundedBox(center, size, radius, steps:)` | A box with rounded, smooth-shaded edges. Most hard parts look better with a small radius. |
+| `wedge(center, size, insetFront:, insetBack:, insetSide:)` | A box whose top face is pulled in: cabs, ramps, windscreens. |
+| `cylinder(center, radius, length, axis:, radiusTop:, caps:)` | A cylinder or cone along any axis. |
+| `sphere(center, radius)` | A UV sphere. |
+| `torus(center, radius, tube, axis:)` | A ring. |
+| `lathe(profile)` | A profile (x = radius, y = height, bottom to top) spun round the y axis: tyres, spinners, bottles, lamps. |
+| `extrude(outline, depth, bevel:, smoothAngle:)` | A flat outline (x/y, any winding, may be concave) given depth along z. Round its corners first with `filletOutline(outline, radius, radii:)`. |
+| `grid(width, depth, nx, nz, height:, colorAt:)` | A height-field sheet (ground, water, a painted pattern). |
+| `quad`, `tri`, `triSmooth` | Single faces; `triSmooth` takes a normal per corner. |
+| `addMesh(mesh)` | Append another mesh through the current transform. |
+| `push(m)` / `pop()` / `withTransform(m, body)` | Place, turn or mirror anything added inside. Mirroring is safe: the winding is fixed for you. |
+| `warp` / `postWarp` | Bend every point (taper, bow, dihedral). Normals are not bent, so keep it gentle. |
+| `maxEdge` | Split big flat faces (only the canvas device needs this). |
+| `color` | The colour for calls that pass none. Every call also takes `color:`. |
+
+Every call takes an optional `color:` (`Vector4`, rgba 0..1). Vertex
+colours times the `Surface` lighting give the final look; textures are
+optional.
+
+### Showroom helpers (`demos/showroom/lib/src/`)
+
+These are not in the engine yet; copy the files you need into your
+project.
+
+| Helper | File | Use it for |
+| --- | --- | --- |
+| `keyed([[z, value], ...])` | `loft.dart` | A smooth function through keyframes: widths, heights and profiles along a body. |
+| `smoothPolyline(points, sharp:)` | `loft.dart` | Round a polyline (Catmull-Rom), keeping chosen corners sharp. |
+| `loftMirrored(stations, half, pick, capStart:, capEnd:)` | `loft.dart` | Sweep a half cross-section along z and mirror it across x = 0: car bodies, fuselages, fairings. `pick` chooses builder and colour per quad. |
+| `loftOpen(stations, profile, pick, outwardFrom:)` | `loft.dart` | Sweep an open (or closed-by-repeating-the-first-point) section: canopies, airfoils. |
+| `stationsBetween(z0, z1, step, extra:)` | `loft.dart` | Loft stations, plus exact extra ones (a value listed twice makes a vertical wall). |
+| `decal(builder, outline, place)` | `loft.dart` | Lay a flat outline onto a curved surface: lamps, windows, intakes. |
+| `bandDecal(builder, lower, upper, place)` | `loft.dart` | A long thin strip on a surface: stripes, panel lines. |
+| `clipY`, `clipX`, `mirroredOutline`, `sided` | `loft.dart`, `vehicle.dart` | Cut and mirror outlines. |
+| `Hull`, `Greenhouse` | `vehicle.dart` | A car's lower body (with wheel arches) and cabin, with `onSide`/`onNose`/`onTail` to place decals. |
+| `Parts`, `Vehicle`, `wheelMesh` | `vehicle.dart` | One builder per material; the vehicle base class (wheels, lamps, `tick`); a car wheel. |
+| `sideExtrude(builder, outline, width)` | `shapes.dart` | A side-view outline (points as (z, y)) given width across the vehicle: truck bodies, cabs, tail fins. Cut wheel arches into the outline. |
+| `beam(builder, a, b, width, thickness)` | `shapes.dart` | A box between two points: struts, legs, rails, ladder sides. |
+| `tube(builder, a, b, radius)` | `shapes.dart` | A round tube between two points: pipes, rungs, antennas. |
+| `liftingSurface(...)` / `naca(x)` | `shapes.dart` | A wing or tailplane with a real airfoil section, taper, dihedral, rounded tips and exact panel lines. |
+| `ellipsoidLoft(stations, halfWidth, halfHeight, centreY, pick)` | `shapes.dart` | Teardrop and pod shapes: wheel fairings, tanks, nacelles. |
+
+---
+
+## 4. Choosing a technique by shape
+
+| The part | Build it with | Example |
+| --- | --- | --- |
+| A smooth, curved body (car, fuselage, boat hull) | `loftMirrored` with a section from `keyed` widths and heights | `Hull` in `vehicle.dart`; `_section` in `airplane.dart` (a superellipse whose squareness changes along the body) |
+| A boxy body (truck, bus, building) | `sideExtrude` of the side-view outline, corners from `filletOutline`, wheel arches cut into the bottom edge | `_cab`, `_body` in `fire_truck.dart` |
+| A wing, fin, blade or tailplane | `liftingSurface`; flat fins with `sideExtrude` | `_wing`, `_tail` in `airplane.dart` |
+| Anything round about an axis | `lathe` (rotate the builder so its y is your axis) | tyres, the spinner |
+| Wheels | a lathed tyre plus cylinders for rim, disc, hub, lug nuts | `wheelMesh`, `_truckWheel` |
+| Teardrops, pods, tanks | `ellipsoidLoft` | wheel fairings in `airplane.dart` |
+| Rods and frames between known points | `beam`, `tube` | struts, ladders, mirror arms |
+| Small hard parts | `roundedBox`, `cylinder`, `wedge` | lamps, handles, steps |
+
+**Lofting tips**
+
+- Every station must return the **same number of points**.
+- Make cross-sections from a formula (superellipse, keyed widths) rather
+  than hand-typed point lists, so you can tune the whole body with a few
+  numbers.
+- Put **exact stations** where something changes (a windshield's edge, a
+  wheel arch, a panel line) with `stationsBetween(..., extra: [...])`.
+- Close the ends with `capStart`/`capEnd`, or shrink the last sections
+  to a few millimetres.
+
+---
+
+## 5. Materials, colour and markings
+
+### One mesh per material
+
+Use a `Parts`-style set of builders: paint, glass, chrome, rubber,
+plastic, lamps. Add each as its own entity with a `Surface`:
+
+| Material | Surface |
+| --- | --- |
+| Gloss paint | `Surface(specular: 0.85, shininess: 100, reflectivity: 0.35)` |
+| Glass | alpha below 1 in the colour, `Surface(specular: 1, shininess: 140, reflectivity: 0.6, depthBias: -0.04)` |
+| Chrome / polished metal | `Surface(specular: 0.9, shininess: 90, reflectivity: 0.5)` |
+| Rubber, plastic | `Surface(specular: 0.15–0.4, shininess: 16–34)` |
+| Lamps | `Surface(emissive: 1)`; change `emissive` at run time to switch them on and off |
+
+Several colours can share one material: pass `color:` per shape (the
+fire engine's red and white cab are both "paint").
+
+### Colour regions follow the mesh, never a threshold
+
+When you colour a loft per quad (the `pick` callback), choose by the
+quad's **row in the section** (`s`) and its **station** (`z`), never by a
+threshold on position such as `centre.y > 1.7`. A threshold cuts across
+the quads, and the edge comes out as a sawtooth.
+
+The airplane's windshield first used a height threshold and had a jagged
+lower edge. Choosing it by section row and by stations placed exactly at
+its front and back gives a clean curve, and the rows and stations just
+outside it make its black seal:
+
+```dart
+if (z > 0.95 && z < 1.625 && s > 0.56) {
+  if (z < 0.97 || z > 1.6 || s < 0.62) return (p.gloss, black); // seal
+  return (p.glass, null);
+}
+```
+
+When a marking must not follow the mesh lines (a stripe at an angle, a
+window of any outline), use a decal.
+
+### Never stack coplanar layers
+
+Two surfaces in the same plane fight in the depth buffer and flicker.
+Phone GPUs are worse at this than desktop ones: Midnight Run's road
+paint sat 1.2 cm above the asphalt and broke into a sawtooth on an
+iPhone that the Mac simulator never showed. In order of preference:
+
+1. **Paint it into the surface.** Make the marking part of the mesh (its
+   own strip of quads, or vertex colours) so there is only one layer.
+2. **Make it a solid insert.** Give a marking more thickness than the
+   panel it sits in, so it stands proud on both faces (the bands on the
+   airplane's fin are extrusions 8 mm thicker than the fin).
+3. **Stand it proud by real distance**: at least 3 to 5 mm at vehicle
+   scale, more for things seen from far away, and draw it with a
+   material that has a negative `depthBias`. Decals take a `lift`.
+
+### Long, thin decals
+
+`decal()` splits triangles until every edge is shorter than `maxEdge`. A
+long, thin outline triangulates into slivers, and each sliver is then
+split thousands of times. The airplane's first cheat line made 790,000
+triangles. Use `bandDecal` for stripes and panel lines: one quad per
+pair of points along the strip, with no splitting.
+
+---
+
+## 6. Moving parts and animation
+
+- Give every moving part its own entity, created with
+  `scene.group(parent: body, position: pivot)`, with its mesh built
+  around the pivot (the propeller is built around its hub; a door around
+  its hinge).
+- Animate in a per-frame hook. The showroom calls `Vehicle.tick(dt)` from
+  the view's `onFrame`:
+
+```dart
+@override
+void tick(double dt) {
+  _angle = (_angle + dt * 13) % (2 * math.pi);           // about 2 turns a second
+  scene.setRotation(_prop, Quaternion.axisAngle(Vector3(0, 0, 1), _angle));
+  _beacon.emissive = (_clock % 1.0) < 0.18 ? 1.0 : 0.1;  // flash a lamp
+}
+```
+
+- Flashing lights: put each bank of lamps in its own builder and mesh
+  with its own `Surface`, then switch `emissive` (the fire engine
+  alternates two red banks and double-flashes white strobes).
+- Wheels: `Vehicle.addWheels` puts each wheel on a steering knuckle;
+  `drive(metres, steerAngle:)` rolls and steers them. `rearInner:` adds
+  dual rear wheels.
+- Fast spinners (propellers, rotors) alias at 60 fps above a few turns a
+  second; show them spinning slowly, or swap in a blurred disc.
+
+---
+
+## 7. Budgets
+
+| Model | Triangles |
+| --- | --- |
+| Fire engine | 22,000 |
+| Airplane | 27,000 |
+| Escalade | 107,000 |
+| Carnival | 177,000 |
+
+Keep a hero model under about 150,000 triangles and a background one
+under 20,000. Count them with a throwaway test:
+
+```dart
+test('triangles', () {
+  final scene = buildStudio(floor: false);
+  Airplane(scene).build();
+  var total = 0;
+  for (final e in scene.world.entities) {
+    final r = scene.world.componentOf<MeshRender>(e);
+    if (r != null) total += r.mesh.vertexCount ~/ 3;
+  }
+  print('$total triangles');
+});
+```
+
+Where the triangles go: lathe and cylinder `segments`, loft station
+`step`, decal `maxEdge`, and grids. A tyre does not need 64 segments
+when it covers 80 pixels.
+
+---
+
+## 8. Checking your work
+
+- **Preview stills:** `demos/showroom/tool/preview_test.dart` renders
+  turnaround stills to `build/preview/` (`ONLY=<id>` for one vehicle).
+  They come from the **canvas** device, which sorts whole triangles
+  instead of using a depth buffer. Big flat panels can poke through
+  parts on top of them (diagonal slashes across doors) and overlapping
+  small parts can look garbled. Use the stills for shape and
+  proportion, not for those details.
+- **The real look is the GPU device:** run the app on an iOS simulator,
+  macOS or Chrome. iOS and macOS apps need `FLTEnableFlutterGPU` set to
+  `true` in their `Info.plist`, or the view silently falls back to the
+  canvas device.
+- **Check on a phone too** for anything thin or layered (section 5).
+- Look from every side, close up and from the default distance, with
+  the lights on and off.
+- When matching a real object, put your render next to a reference photo
+  at the same angle and fix the largest difference first.
+
+---
+
+## 9. Pitfalls checklist
+
+- [ ] Real sizes in metres; +z forward, +x left, origin on the ground.
+- [ ] Every loft station returns the same number of points.
+- [ ] Ends of lofts closed (caps, or sections shrunk to millimetres).
+- [ ] `triangulate()` drops clockwise outlines; `decal()` fixes the
+      winding for you, so raw triangulation needs counter-clockwise points.
+- [ ] Non-uniform scale in a transform shades curved shapes wrongly
+      (normals are not corrected). Build the shape at its real
+      proportions (a loft) instead of squashing a sphere.
+- [ ] No coplanar layers; markings painted in, inserted, or lifted by
+      real millimetres.
+- [ ] Colour regions chosen by section row and station, not by
+      position thresholds.
+- [ ] Long, thin marks with `bandDecal`, not `decal`.
+- [ ] Moving parts on their own entities, pivoted at the hinge.
+- [ ] Checked on the GPU device, and on a phone if layered or thin.
+- [ ] Triangle count measured.
+
+---
+
+## 10. A new vehicle, step by step
+
+1. Copy `airplane.dart` or `fire_truck.dart` (whichever is closer) to
+   `lib/src/<name>.dart` and rename the class.
+2. Replace the constants with your reference dimensions.
+3. Rebuild the main surfaces (`_fuselage` / `_cab` and `_body`) to match
+   the side and front views; run the preview tool.
+4. Add the details material by material.
+5. Override `name`, `blurb`, `focus`, `viewDistance`, `noseView`,
+   `tailView`, and `tick` for anything that moves.
+6. Register it in `garage.dart` so it appears in the picker and in the
+   preview tool.
+7. Check it in the app on the GPU device, count triangles, then tune.
