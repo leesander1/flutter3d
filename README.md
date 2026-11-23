@@ -63,6 +63,18 @@ No game assets are needed: every model in the demos below is built in code.
   - skins, joint and node animations, and morph targets;
   - sparse accessors, cameras, and meshopt compression;
   - external files through a `resolve` callback.
+- The modelling library (`package:flutter3d/modeling.dart`):
+  - a `Model` base class for anything built in code, and `Vehicle` with
+    wheels, suspension and lamps;
+  - lofted bodies, side-view extrusions, airfoil wings, decals on curved
+    surfaces, and beams and tubes between points;
+  - actions (buttons a model offers, such as "Fire missile") and a
+    per-frame `tick`.
+- The model bench (`package:flutter3d/bench.dart`): a turntable studio for
+  any app's models, with hot-reload rebuilds, a wireframe, a 1 m grid and
+  axes, triangle and size stats, and the renderer in use.
+- glTF export (`exportGlb`), so models built in code open in Blender,
+  three.js, Unity or Godot.
 - Wavefront OBJ import (`loadObj`).
 - Skeletal animation with multi-clip blending (`SkeletonAnimationSystem`).
 
@@ -112,10 +124,22 @@ Vehicle, Off-Road and Trail pages. The truck is modelled in code in
 
 ### Showroom ([`demos/showroom`](demos/showroom/README.md))
 
-A turntable studio of vehicles modelled in code by lofting cross-sections:
-a white 2026 Kia Carnival and a matte black 2025 Cadillac Escalade.
+A turntable studio of vehicles built in code, on the engine's model bench:
+a fire engine, a fighter jet, a light airplane, a 2026 Kia Carnival and a
+2025 Cadillac Escalade. Drag to orbit, pinch to zoom, and try each model's
+actions: the jet lights its afterburners and fires its missiles, and the
+fire engine's warning lights flash.
 
-![The Carnival in the showroom](docs/media/showroom.png)
+![The showroom's models: fire engine, fighter jet, airplane, Carnival and Escalade](docs/media/showroom-lineup.png)
+
+| The fighter jet firing its missiles | The bench's debug tools |
+| --- | --- |
+| ![The fighter jet, afterburners lit, firing missiles that trail smoke](docs/media/showroom-missiles.gif) | ![The fire engine on a 1 m grid with axes, triangle and size stats, and the renderer](docs/media/model-bench.png) |
+
+Every app on the engine opens its own models on the same bench (`flutter
+run -t lib/bench.dart`), so a model checked there behaves the same in the
+game. [docs/MODELING.md](docs/MODELING.md) is the guide to building them,
+for people and AI agents.
 
 ### Aurora ([`demos/aurora_web`](demos/README.md))
 
@@ -259,6 +283,11 @@ b.cylinder(Vector3(0, 1.5, 0), 0.3, 1.0, segments: 24);
 b.sphere(Vector3(0, 2.3, 0), 0.4, color: Vector4(0.2, 0.5, 0.9, 1));
 final mesh = b.build();
 ```
+
+Whole models are `Model` classes (`package:flutter3d/modeling.dart`) that
+an app opens on the model bench and uses in its game; see
+[docs/MODELING.md](docs/MODELING.md) for the toolbox, the workflow and the
+pitfalls, and `demos/showroom` for worked examples.
 
 ### Loading a glTF model
 

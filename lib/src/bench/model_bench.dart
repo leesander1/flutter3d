@@ -13,6 +13,8 @@
 ///   axes, and the model's triangle count and size.
 library;
 
+import 'dart:math' as math;
+
 import '../../material.dart';
 import '../modeling/inspect.dart';
 import '../modeling/model.dart';
@@ -101,8 +103,17 @@ class ModelBench extends StatefulWidget {
 }
 
 class _ModelBenchState extends State<ModelBench> {
+  /// For screenshots and screen recordings: `--dart-define=BENCH_CLEAN=true`
+  /// hides the controls (double-tap then steps to the next model and a
+  /// long press runs its first action), `--dart-define=BENCH_MODEL=<id>`
+  /// opens on that model, and `--dart-define=BENCH_ACTIONS=<label>,...`
+  /// runs the actions with those labels once each model is built.
+  static const bool _clean = bool.fromEnvironment('BENCH_CLEAN');
+  static const String _startId = String.fromEnvironment('BENCH_MODEL');
+  static const String _startActions = String.fromEnvironment('BENCH_ACTIONS');
+
   final Map<int, _Stage> _stages = <int, _Stage>{};
-  int _index = 0;
+  late int _index = math.max(0, widget.models.indexWhere((e) => e.id == _startId));
   bool _lights = true;
   double _idle = 10; // seconds since the last drag
 
@@ -130,7 +141,12 @@ class _ModelBenchState extends State<ModelBench> {
       Future<void>.delayed(const Duration(milliseconds: 16), () {
         _building = false;
         if (!mounted || _stages.containsKey(_index)) return;
-        setState(() => _stages[_index] = _apply(_Stage(widget.models[_index], widget.studio)));
+        final stage = _apply(_Stage(widget.models[_index], widget.studio));
+        final wanted = _startActions.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet();
+        for (final a in stage.model.actions) {
+          if (wanted.contains(a.label)) a.run();
+        }
+        setState(() => _stages[_index] = stage);
       });
     });
   }
@@ -235,7 +251,7 @@ class _ModelBenchState extends State<ModelBench> {
       );
     }
     final m = stage.model;
-    return Scaffold(
+    final screen = Scaffold(
       body: Stack(
         children: <Widget>[
           Positioned.fill(child: CustomPaint(painter: _Backdrop(widget.backdrop))),
@@ -262,146 +278,161 @@ class _ModelBenchState extends State<ModelBench> {
               },
             ),
           ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Expanded(
-                        child: AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: Column(
-                            key: ValueKey<int>(_index),
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                m.name,
-                                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 0.2),
-                              ),
-                              if (m.blurb.isNotEmpty) ...<Widget>[
-                                const SizedBox(height: 4),
-                                Text(m.blurb, style: const TextStyle(fontSize: 14, color: Color(0xFF9A9CA2))),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                      IconButton.filledTonal(
-                        tooltip: _debug ? 'Close debug menu' : 'Debug menu',
-                        isSelected: _debug,
-                        onPressed: () => setState(() => _debug = !_debug),
-                        icon: const Icon(Icons.bug_report_outlined),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filledTonal(
-                        tooltip: _lights ? 'Lights off' : 'Lights on',
-                        onPressed: _toggleLights,
-                        icon: Icon(_lights ? Icons.light_mode : Icons.light_mode_outlined),
-                      ),
-                    ],
-                  ),
-                  if (_debug) ...<Widget>[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+          if (!_clean)
+            SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        FilterChip(
-                          label: const Text('Wireframe'),
-                          selected: _wire,
-                          onSelected: (on) => _setDebug(wire: on),
-                        ),
-                        FilterChip(
-                          label: const Text('Grid & axes'),
-                          selected: _guides,
-                          onSelected: (on) => _setDebug(guides: on),
-                        ),
-                        FilterChip(
-                          label: const Text('Stats'),
-                          selected: _stats,
-                          onSelected: (on) => _setDebug(stats: on),
-                        ),
-                      ],
-                    ),
-                    if (_stats)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        // Refreshed every second: the renderer can change
-                        // after the first frames.
-                        child: StreamBuilder<int>(
-                          stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
-                          builder: (context, _) => Text(
-                            '${stage.stats.describe()}\n${_renderer(stage.scene)}',
-                            style: const TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFFB8BAC0),
-                              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                        Expanded(
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: Column(
+                              key: ValueKey<int>(_index),
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  m.name,
+                                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: 0.2),
+                                ),
+                                if (m.blurb.isNotEmpty) ...<Widget>[
+                                  const SizedBox(height: 4),
+                                  Text(m.blurb, style: const TextStyle(fontSize: 14, color: Color(0xFF9A9CA2))),
+                                ],
+                              ],
                             ),
                           ),
                         ),
-                      ),
-                    if (_guides)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text(
-                          '1 m grid · axes: x red (left), y green (up), z blue (forward)',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF8A8C92)),
+                        IconButton.filledTonal(
+                          tooltip: _debug ? 'Close debug menu' : 'Debug menu',
+                          isSelected: _debug,
+                          onPressed: () => setState(() => _debug = !_debug),
+                          icon: const Icon(Icons.bug_report_outlined),
                         ),
-                      ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    // The model's own actions (fire a missile...).
-                    if (m.actions.isNotEmpty) ...<Widget>[
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: <Widget>[
-                          for (final a in m.actions)
-                            FilledButton.tonal(onPressed: () => setState(a.run), child: Text(a.label)),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                    ],
-                    if (models.length > 1)
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 10,
-                        alignment: WrapAlignment.center,
-                        children: <Widget>[
-                          for (int i = 0; i < models.length; i++)
-                            ChoiceChip(label: Text(models[i].label), selected: i == _index, onSelected: (_) => _pick(i)),
-                        ],
-                      ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Drag to orbit · scroll or pinch to zoom',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF6E7076)),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          tooltip: _lights ? 'Lights off' : 'Lights on',
+                          onPressed: _toggleLights,
+                          icon: Icon(_lights ? Icons.light_mode : Icons.light_mode_outlined),
+                        ),
+                      ],
                     ),
+                    if (_debug) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          FilterChip(
+                            label: const Text('Wireframe'),
+                            selected: _wire,
+                            onSelected: (on) => _setDebug(wire: on),
+                          ),
+                          FilterChip(
+                            label: const Text('Grid & axes'),
+                            selected: _guides,
+                            onSelected: (on) => _setDebug(guides: on),
+                          ),
+                          FilterChip(
+                            label: const Text('Stats'),
+                            selected: _stats,
+                            onSelected: (on) => _setDebug(stats: on),
+                          ),
+                        ],
+                      ),
+                      if (_stats)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          // Refreshed every second: the renderer can change
+                          // after the first frames.
+                          child: StreamBuilder<int>(
+                            stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
+                            builder: (context, _) => Text(
+                              '${stage.stats.describe()}\n${_renderer(stage.scene)}',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFFB8BAC0),
+                                fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (_guides)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 6),
+                          child: Text(
+                            '1 m grid · axes: x red (left), y green (up), z blue (forward)',
+                            style: TextStyle(fontSize: 12, color: Color(0xFF8A8C92)),
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),
             ),
-          ),
+          if (!_clean)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      // The model's own actions (fire a missile...).
+                      if (m.actions.isNotEmpty) ...<Widget>[
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.center,
+                          children: <Widget>[
+                            for (final a in m.actions)
+                              FilledButton.tonal(onPressed: () => setState(a.run), child: Text(a.label)),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (models.length > 1)
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.center,
+                          children: <Widget>[
+                            for (int i = 0; i < models.length; i++)
+                              ChoiceChip(
+                                label: Text(models[i].label),
+                                selected: i == _index,
+                                onSelected: (_) => _pick(i),
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Drag to orbit · scroll or pinch to zoom',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF6E7076)),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
+    );
+    if (!_clean) return screen;
+    return GestureDetector(
+      onDoubleTap: () => _pick((_index + 1) % models.length),
+      onLongPress: () {
+        final actions = stage.model.actions;
+        if (actions.isNotEmpty) setState(actions.first.run);
+      },
+      child: screen,
     );
   }
 }
