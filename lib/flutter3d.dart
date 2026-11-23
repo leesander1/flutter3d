@@ -47,6 +47,7 @@ export 'src/lod.dart';
 export 'src/post_effects.dart';
 export 'src/particles.dart';
 export 'src/gltf_loader.dart';
+export 'src/gltf_writer.dart';
 export 'src/camera.dart';
 export 'src/math.dart';
 export 'src/transform.dart';

@@ -7,7 +7,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import '../../flutter3d.dart';
 
 import 'loft.dart';
 
@@ -294,7 +294,21 @@ abstract class Vehicle {
   void buildBody();
 
   /// Add [parts] to [body]: [paintSurface] for the paint.
-  void addParts(Parts parts, Surface paintSurface) {
+  ///
+  /// With [trimBias] (the default) trim, glass and lamps are drawn with a
+  /// negative depth bias, so decals lying a few millimetres off a curved
+  /// body win against it. The bias is a fixed amount of depth, which grows
+  /// with the square of the distance in metres (around 25 cm at 60 m), so
+  /// parts tucked just inside the body then show through it from afar.
+  /// Models whose details all stand clearly proud (the fire engine) pass
+  /// false; it also clears the lamp surfaces' bias.
+  void addParts(Parts parts, Surface paintSurface, {bool trimBias = true}) {
+    final k = trimBias ? 1.0 : 0.0;
+    if (!trimBias) {
+      for (final s in <Surface>[headlamps, taillamps, signals]) {
+        s.depthBias = 0;
+      }
+    }
     scene.add(parts.paint.build(), parent: body, surface: paintSurface);
     scene.add(
       parts.paintDecal.build(),
@@ -303,25 +317,25 @@ abstract class Vehicle {
         specular: paintSurface.specular,
         shininess: paintSurface.shininess,
         reflectivity: paintSurface.reflectivity,
-        depthBias: -0.15,
+        depthBias: -0.15 * k,
       ),
     );
     scene.add(parts.plastic.build(), parent: body, surface: Surface(specular: 0.15, shininess: 16));
     scene.add(
       parts.glass.build(),
       parent: body,
-      surface: Surface(specular: 1, shininess: 140, reflectivity: 0.6, depthBias: -0.04),
+      surface: Surface(specular: 1, shininess: 140, reflectivity: 0.6, depthBias: -0.04 * k),
     );
     scene.add(
       parts.gloss.build(),
       parent: body,
-      surface: Surface(specular: 0.7, shininess: 70, reflectivity: 0.3, depthBias: -0.2),
+      surface: Surface(specular: 0.7, shininess: 70, reflectivity: 0.3, depthBias: -0.2 * k),
     );
-    scene.add(parts.dark.build(), parent: body, surface: Surface(specular: 0.3, shininess: 24, depthBias: -0.25));
+    scene.add(parts.dark.build(), parent: body, surface: Surface(specular: 0.3, shininess: 24, depthBias: -0.25 * k));
     scene.add(
       parts.chrome.build(),
       parent: body,
-      surface: Surface(specular: 0.9, shininess: 90, reflectivity: 0.5, depthBias: -0.3),
+      surface: Surface(specular: 0.9, shininess: 90, reflectivity: 0.5, depthBias: -0.3 * k),
     );
     scene.add(parts.head.build(), parent: body, surface: headlamps);
     scene.add(parts.tail.build(), parent: body, surface: taillamps);

@@ -8,7 +8,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import '../../flutter3d.dart';
 
 import 'loft.dart';
 

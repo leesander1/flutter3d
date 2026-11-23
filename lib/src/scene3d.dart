@@ -362,6 +362,9 @@ class _Scene3DViewState extends State<Scene3DView>
   final ValueNotifier<int> _frame = ValueNotifier<int>(0);
   Duration _last = Duration.zero;
 
+  /// The pinch's scale at the last update (zoom applies the change).
+  double _pinch = 1;
+
   GpuSceneDevice? _gpu;
   bool _gpuTried = false;
   Size _size = Size.zero;
@@ -509,9 +512,19 @@ class _Scene3DViewState extends State<Scene3DView>
             orbit.zoom(event.scrollDelta.dy > 0 ? 1.08 : 1 / 1.08);
           }
         },
+        // One finger (or a mouse drag) orbits; two fingers, or a trackpad
+        // pinch, zoom.
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onPanUpdate: (d) => orbit.drag(d.delta.dx, d.delta.dy),
+          onScaleStart: (_) => _pinch = 1,
+          onScaleUpdate: (d) {
+            if (d.pointerCount >= 2 || d.scale != 1) {
+              if (d.scale > 0) orbit.zoom(_pinch / d.scale);
+              _pinch = d.scale;
+            } else {
+              orbit.drag(d.focalPointDelta.dx, d.focalPointDelta.dy);
+            }
+          },
           child: child,
         ),
       );

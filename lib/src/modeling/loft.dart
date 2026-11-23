@@ -4,7 +4,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import '../../flutter3d.dart';
 
 /// A smooth function of z through keyframes `[z, value]` (any order):
 /// cubic Hermite with Catmull-Rom tangents, flat beyond the ends.
