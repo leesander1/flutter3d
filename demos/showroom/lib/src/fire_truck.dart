@@ -16,9 +16,7 @@ import 'dart:math' as math;
 
 import 'package:flutter3d/flutter3d.dart';
 
-import 'loft.dart';
-import 'shapes.dart';
-import 'vehicle.dart';
+import 'package:flutter3d/modeling.dart';
 
 const double _frontAxle = 2.7, _rearAxle = -2.7;
 const double _r = 0.52, _tyreWidth = 0.3;
@@ -60,9 +58,9 @@ class FireTruck extends Vehicle {
   final Surface _paint = Surface(specular: 0.9, shininess: 110, reflectivity: 0.35);
 
   // Warning lights in two banks that alternate, and white strobes.
-  final Surface _flashA = Surface(specular: 0.7, shininess: 60, depthBias: -0.3);
-  final Surface _flashB = Surface(specular: 0.7, shininess: 60, depthBias: -0.3);
-  final Surface _strobe = Surface(specular: 0.7, shininess: 60, depthBias: -0.3);
+  final Surface _flashA = Surface(specular: 0.7, shininess: 60);
+  final Surface _flashB = Surface(specular: 0.7, shininess: 60);
+  final Surface _strobe = Surface(specular: 0.7, shininess: 60);
   final MeshBuilder _lightsA = MeshBuilder()..color = rgb(1, 0.06, 0.05);
   final MeshBuilder _lightsB = MeshBuilder()..color = rgb(1, 0.06, 0.05);
   final MeshBuilder _lightsW = MeshBuilder()..color = rgb(1, 1, 1);
@@ -80,7 +78,7 @@ class FireTruck extends Vehicle {
     _top(p);
     _rear(p);
     _chassis(p);
-    addParts(p, _paint);
+    addParts(p, _paint, trimBias: false);
     scene.add(_lightsA.build(), parent: body, surface: _flashA);
     scene.add(_lightsB.build(), parent: body, surface: _flashB);
     scene.add(_lightsW.build(), parent: body, surface: _strobe);
@@ -151,8 +149,8 @@ class FireTruck extends Vehicle {
       }
       // Door gaps: the front door (above the wheel) and the crew door.
       void gap(double z0, double y0, double z1, double y1) {
-        final c = Vector3(x + side * 0.003, (y0 + y1) / 2, (z0 + z1) / 2);
-        p.dark.box(c, Vector3(0.008, (y1 - y0).abs() + 0.008, (z1 - z0).abs() + 0.008));
+        final c = Vector3(x + side * 0.005, (y0 + y1) / 2, (z0 + z1) / 2);
+        p.dark.box(c, Vector3(0.01, (y1 - y0).abs() + 0.008, (z1 - z0).abs() + 0.008));
       }
 
       for (final (z0, z1, y0) in <(double, double, double)>[(2.15, 3.55, 1.2), (1.08, 2.05, 0.7)]) {
@@ -165,11 +163,11 @@ class FireTruck extends Vehicle {
         p.chrome.box(Vector3(x + side * 0.012, 1.75, z0 + 0.18), Vector3(0.02, 0.04, 0.16));
       }
       // Steps below the crew door.
-      for (final y in <double>[0.42, 0.68]) {
+      for (final y in <double>[0.3, 0.54]) {
         p.chrome.box(Vector3(x - side * 0.05, y, 1.57), Vector3(0.24, 0.04, 0.9), color: _steel);
       }
       // A gold reflective stripe along the cab below the windows.
-      p.paintDecal.box(Vector3(x + side * 0.004, 1.55, (_cabRear + _cabFront) / 2), Vector3(0.008, 0.1, _cabFront - _cabRear - 0.04), color: _gold);
+      p.paintDecal.box(Vector3(x + side * 0.0075, 1.55, (_cabRear + _cabFront) / 2), Vector3(0.015, 0.1, _cabFront - _cabRear - 0.04), color: _gold);
       // A black fender flare over the front wheel.
       _flare(p.dark, _frontAxle, sill, side, _black);
       // West-coast mirrors on arms by the windshield.
@@ -302,7 +300,7 @@ class FireTruck extends Vehicle {
       final zc = (z0 + z1) / 2, w = z1 - z0;
       p.chrome.box(Vector3(x + side * 0.006, (y0 + y1) / 2, zc), Vector3(0.012, y1 - y0, w), color: _steel);
       for (double y = y0 + 0.07; y < y1 - 0.03; y += 0.07) {
-        p.dark.box(Vector3(x + side * 0.0135, y, zc), Vector3(0.003, 0.008, w - 0.02), color: rgb(0.3, 0.3, 0.32));
+        p.dark.box(Vector3(x + side * 0.014, y, zc), Vector3(0.008, 0.01, w - 0.02), color: rgb(0.3, 0.3, 0.32));
       }
       p.chrome.box(Vector3(x + side * 0.02, y0 + 0.08, zc), Vector3(0.025, 0.04, w - 0.1));
     }
@@ -349,7 +347,7 @@ class FireTruck extends Vehicle {
     // A roll-up door in the middle of the back.
     p.chrome.box(Vector3(0, 1.6, z - 0.006), Vector3(1.2, 1.7, 0.012), color: _steel);
     for (double y = 0.82; y < 2.42; y += 0.07) {
-      p.dark.box(Vector3(0, y, z - 0.0135), Vector3(1.18, 0.008, 0.003), color: rgb(0.3, 0.3, 0.32));
+      p.dark.box(Vector3(0, y, z - 0.014), Vector3(1.18, 0.01, 0.008), color: rgb(0.3, 0.3, 0.32));
     }
     // Chevron panels either side: red and yellow diagonal stripes that
     // fill the panel edge to edge, each a thin plate on the back.
@@ -388,13 +386,13 @@ class FireTruck extends Vehicle {
   void _chassis(Parts p) {
     // Frame rails, axle housings and a fuel tank under it all.
     for (final x in <double>[0.45, -0.45]) {
-      p.dark.box(Vector3(x, 0.55, -0.3), Vector3(0.1, 0.25, 8.0));
+      p.dark.box(Vector3(x, 0.42, -0.3), Vector3(0.1, 0.2, 8.0));
     }
     for (final z in <double>[_frontAxle, _rearAxle]) {
       tube(p.dark, Vector3(-0.95, _r, z), Vector3(0.95, _r, z), 0.08);
     }
     p.dark.sphere(Vector3(0, _r, _rearAxle), 0.2, segments: 14, rings: 8);
-    p.chrome.cylinder(Vector3(-0.8, 0.6, -1.0), 0.22, 0.9, axis: Vector3(0, 0, 1), segments: 18, color: _steel);
+    p.chrome.cylinder(Vector3(-0.8, 0.33, -1.0), 0.2, 0.9, axis: Vector3(0, 0, 1), segments: 18, color: _steel);
   }
 
   /// A truck wheel: a big tyre on a polished aluminium disc with hand

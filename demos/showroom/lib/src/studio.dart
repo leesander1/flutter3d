@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d/modeling.dart';
 
 /// A dark studio scene: a key light, a cool fill, a warm rim, soft ground
 /// shadow, and a floor disc that fades into the backdrop.
@@ -88,4 +89,29 @@ void paintStudioBackdrop(ui.Canvas canvas, ui.Rect rect) {
         colors: <Color>[const Color(0xFF2A3440).withValues(alpha: 0.55), const Color(0x00000000)],
       ).createShader(rect),
   );
+}
+
+/// Guides for checking a model's size and axes: a grid of 1 m squares
+/// (every fifth line brighter) and arrows along x (red, the vehicle's
+/// left), y (green, up) and z (blue, forward). Draw it unlit.
+Mesh guidesMesh({double half = 10}) {
+  final b = MeshBuilder();
+  const y = 0.004;
+  for (int i = -half.round(); i <= half.round(); i++) {
+    final major = i % 5 == 0;
+    final c = major ? Vector4(0.55, 0.56, 0.6, 1) : Vector4(0.32, 0.33, 0.36, 1);
+    final w = major ? 0.03 : 0.012;
+    b.box(Vector3(i.toDouble(), y, 0), Vector3(w, 0.002, half * 2), color: c);
+    b.box(Vector3(0, y, i.toDouble()), Vector3(half * 2, 0.002, w), color: c);
+  }
+  for (final (dir, c) in <(Vector3, Vector4)>[
+    (Vector3(1, 0, 0), Vector4(0.95, 0.2, 0.2, 1)),
+    (Vector3(0, 1, 0), Vector4(0.25, 0.9, 0.3, 1)),
+    (Vector3(0, 0, 1), Vector4(0.3, 0.5, 1, 1)),
+  ]) {
+    final from = Vector3(0, 0.01, 0), to = from + dir * 2;
+    tube(b, from, to, 0.025, segments: 10, color: c);
+    b.cylinder(to + dir * 0.12, 0.07, 0.24, axis: dir, radiusTop: 0.001, segments: 12, color: c);
+  }
+  return b.build();
 }

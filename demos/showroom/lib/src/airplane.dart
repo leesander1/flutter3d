@@ -13,9 +13,7 @@ import 'dart:math' as math;
 
 import 'package:flutter3d/flutter3d.dart';
 
-import 'loft.dart';
-import 'shapes.dart';
-import 'vehicle.dart';
+import 'package:flutter3d/modeling.dart';
 
 const double _noseZ = 2.86; // cowling face
 const double _tailZ = -5.15; // end of the tail cone
@@ -407,10 +405,12 @@ class Airplane extends Vehicle {
     _fairing(p, Vector3(0, 0, _noseWheelZ), _noseR, length: 0.8, width: 0.14);
   }
 
-  /// A tyre and hub with its axle along x.
+  /// A tyre and hub with its axle along x. Both go in the plastic mesh,
+  /// which has no depth bias: they sit inside the fairing, and a biased
+  /// material would show through it from far away.
   void _wheel(Parts p, Vector3 at, double r, double width) {
-    p.dark.cylinder(at, r, width, axis: Vector3(1, 0, 0), segments: 20, color: _tyre);
-    p.chrome.cylinder(at, r * 0.45, width + 0.01, axis: Vector3(1, 0, 0), segments: 14);
+    p.plastic.cylinder(at, r, width, axis: Vector3(1, 0, 0), segments: 20, color: _tyre);
+    p.plastic.cylinder(at, r * 0.45, width + 0.01, axis: Vector3(1, 0, 0), segments: 14, color: rgb(0.6, 0.6, 0.62));
   }
 
   /// A teardrop fairing over a wheel of radius [r] whose axle is above

@@ -7,7 +7,7 @@ import 'airplane.dart';
 import 'carnival.dart';
 import 'escalade.dart';
 import 'fire_truck.dart';
-import 'vehicle.dart';
+import 'package:flutter3d/modeling.dart';
 
 /// A vehicle the showroom can build: a file-name [id], a short [label]
 /// for the picker, and how to make it in a scene.

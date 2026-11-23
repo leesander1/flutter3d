@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- **Modelling library** (`package:flutter3d/modeling.dart`): lofts,
+  side-view extrusions, airfoil lifting surfaces, ellipsoid lofts, beams and
+  tubes between points, decals and strip decals on curved surfaces, the
+  `Vehicle` base class (wheels, lamps, a per-frame `tick`) and
+  `measureModel` (triangles, meshes, size). Moved from the showroom demo.
+- **glTF export**: `exportGlb` saves a scene, or part of one, as a `.glb`
+  file with its node tree, vertex colours and materials;
+  `subtreeOf` and `worldMatrixOf` walk the entity tree.
+- **Pinch to zoom** in `Scene3DView` (two fingers or a trackpad pinch); one
+  finger still orbits.
+- **Docs:** `docs/MODELING.md`, a guide to building models in code.
+
 ## 0.1.0
 
 First release.
