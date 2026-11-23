@@ -4,7 +4,7 @@
 //
 // Output goes to the directory in the PREVIEW_DIR environment variable
 // (default: build/preview). Set ONLY to one vehicle's file prefix
-// (carnival, escalade) to render just that one.
+// (carnival, escalade, airplane, fire_truck) to render just that one.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -52,9 +52,9 @@ void main() {
         await view('top', 0.9, pitch: 0.85);
         await view('close', 0.45, pitch: 0.1, distance: v.viewDistance * 0.62);
         // Nose and tail details, close up.
-        orbit.target = Vector3(0, 0.75, 2.3);
+        orbit.target = v.noseView;
         await view('nose', 0.35, pitch: 0.05, distance: v.viewDistance * 0.3);
-        orbit.target = Vector3(0, 0.95, -2.5);
+        orbit.target = v.tailView;
         await view('tail', 2.8, pitch: 0.1, distance: v.viewDistance * 0.32);
         orbit.target = v.focus;
         // ignore: avoid_print

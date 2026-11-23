@@ -304,6 +304,28 @@ void decal(
   }
 }
 
+/// A strip decal between two polylines of the same length, [lower] and
+/// [upper] (points in the surface's own 2D coordinates, matched pair by
+/// pair), laid as one quad per pair of points. Use it for stripes, panel
+/// lines and other long, thin marks: a long sliver given to [decal] is
+/// split thousands of times to get its short side under `maxEdge`.
+void bandDecal(
+  MeshBuilder b,
+  List<Vector2> lower,
+  List<Vector2> upper,
+  (Vector3, Vector3) Function(Vector2 p) place, {
+  Vector4? color,
+}) {
+  for (int i = 0; i + 1 < lower.length; i++) {
+    final (p0, n0) = place(lower[i]);
+    final (p1, n1) = place(lower[i + 1]);
+    final (p2, n2) = place(upper[i + 1]);
+    final (p3, n3) = place(upper[i]);
+    _tri(b, p0, p1, p2, n0, n1, n2, color);
+    _tri(b, p0, p2, p3, n0, n2, n3, color);
+  }
+}
+
 /// The part of a closed polygon below (or, with [above], above) the line
 /// y = [cut].
 List<Vector2> clipY(List<Vector2> poly, double cut, {bool above = false}) {

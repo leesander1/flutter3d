@@ -275,6 +275,14 @@ abstract class Vehicle {
   Vector3 get focus;
   double get viewDistance;
 
+  /// Close-up targets for the preview tool: the front and the back.
+  Vector3 get noseView => Vector3(0, 0.75, 2.3);
+  Vector3 get tailView => Vector3(0, 0.95, -2.5);
+
+  /// Called every frame with the seconds since the last one: spin a
+  /// propeller, flash warning lights.
+  void tick(double dt) {}
+
   void build() {
     root = scene.group();
     body = scene.group(parent: root);
@@ -321,21 +329,32 @@ abstract class Vehicle {
   }
 
   /// Four wheels: [wheel] is one wheel mesh with its axle along x and its
-  /// outer face toward +x.
+  /// outer face toward +x, at [track] either side. [rearTrack] moves the
+  /// rear pair; [rearInner] adds an inner rear pair there (a truck's dual
+  /// wheels).
   void addWheels(
     Mesh wheel, {
     required double radius,
     required double track,
     required double frontZ,
     required double rearZ,
+    double? rearTrack,
+    double? rearInner,
   }) {
     _wheelRadius = radius;
     final tyre = Surface(specular: 0.4, shininess: 34);
-    for (int i = 0; i < 4; i++) {
-      final side = i.isEven ? 1.0 : -1.0;
-      final knuckle = scene.group(parent: root, position: Vector3(side * track, radius, i < 2 ? frontZ : rearZ));
-      _knuckles.add(knuckle);
-      _wheels.add(scene.add(wheel, parent: knuckle, surface: tyre));
+    final rear = <double>[rearTrack ?? track, ?rearInner];
+    // Fronts first (they steer), then each rear pair: even = left.
+    final spots = <(double, double)>[
+      (track, frontZ),
+      for (final x in rear) (x, rearZ),
+    ];
+    for (final (x, z) in spots) {
+      for (final side in <double>[1, -1]) {
+        final knuckle = scene.group(parent: root, position: Vector3(side * x, radius, z));
+        _knuckles.add(knuckle);
+        _wheels.add(scene.add(wheel, parent: knuckle, surface: tyre));
+      }
     }
     _poseWheels();
   }

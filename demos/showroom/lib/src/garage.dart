@@ -3,8 +3,10 @@ library;
 
 import 'package:flutter3d/flutter3d.dart';
 
+import 'airplane.dart';
 import 'carnival.dart';
 import 'escalade.dart';
+import 'fire_truck.dart';
 import 'vehicle.dart';
 
 /// A vehicle the showroom can build: a file-name [id], a short [label]
@@ -14,4 +16,6 @@ typedef GarageEntry = ({String id, String label, Vehicle Function(Scene3D scene)
 final List<GarageEntry> kGarage = <GarageEntry>[
   (id: 'carnival', label: 'Carnival', make: Carnival.new),
   (id: 'escalade', label: 'Escalade', make: Escalade.new),
+  (id: 'airplane', label: 'Airplane', make: Airplane.new),
+  (id: 'fire_truck', label: 'Fire truck', make: FireTruck.new),
 ];

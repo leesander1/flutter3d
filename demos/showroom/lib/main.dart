@@ -76,6 +76,7 @@ class _ShowroomState extends State<Showroom> {
 
   void _frame(double dt) {
     _idle += dt;
+    _stage.vehicle.tick(dt);
     // Drift round slowly when left alone.
     if (_idle > 2.5) _stage.orbit.yaw += dt * 0.2;
   }
