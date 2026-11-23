@@ -7,8 +7,12 @@
   materials, animation, budgets, checking your work in the showroom (hot
   reload, wireframe, grid, stats), exporting to glTF, and the pitfalls that
   have cost real debugging time.
-- **Worked examples:** `demos/showroom/lib/src/` (an airplane, a fire engine
-  and two cars, all built in code).
+- **Every model is a `Model`** (`package:flutter3d/modeling.dart`), and every
+  app lists its models in `lib/bench.dart` for the engine's model bench
+  (`package:flutter3d/bench.dart`): build and check a model there with
+  `flutter run -t lib/bench.dart`, and the game uses the same class.
+- **Worked examples:** `demos/showroom/lib/src/` (two cars, an airplane, a
+  fire engine and a fighter jet with missiles, all built in code).
 - **Shaders:** sources are in `shaders/*.frag`; rebuild the bundle with
   `sh shaders/build_bundle.sh`. The web device has WGSL twins in
   `lib/src/gpu_scene_device_web.dart`; keep both in step.

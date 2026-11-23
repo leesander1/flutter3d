@@ -17,8 +17,19 @@ The worked examples are in `demos/showroom/lib/src/`:
 The shared helpers they use are in the engine: `import
 'package:flutter3d/modeling.dart';` (section 3).
 
-Run the showroom to see them all: `cd demos/showroom && flutter run`. It is
-also the bench for building models (section 8).
+**One model system everywhere.** Every model is a `Model` (or a
+`Vehicle`, a `Model` with wheels and lamps) from the engine, and every
+app opens its own models on the engine's **model bench**
+(`package:flutter3d/bench.dart`, section 8) from a `lib/bench.dart`
+entry point. The bench builds the very classes the app uses, so a model
+that looks and behaves right on the bench does in the game:
+
+| App | Its models | Open its bench |
+| --- | --- | --- |
+| Showroom (`demos/showroom`) | the cars, airplane, fire engine, fighter jet | `flutter run` (the app is the bench) |
+| Midnight Run | the coupe and every kind of traffic | `flutter run -t lib/bench.dart` |
+| Red Rock Crawl | the truck in every paint | `flutter run -t lib/bench.dart` |
+| Gridiron | every player build for both teams, with their animations | `flutter run -t lib/bench.dart` |
 
 ---
 
@@ -46,6 +57,38 @@ scene.add(b.build(), parent: root, surface: Surface(specular: 0.8, shininess: 90
 
 Show it with `Scene3DView(scene: scene, orbit: OrbitController(...),
 onFrame: (dt) { ... })`.
+
+### A model is a `Model`
+
+Wrap that code in a class so the bench and the game can both build it:
+
+```dart
+import 'package:flutter3d/modeling.dart';
+
+class Crate extends Model {
+  Crate(super.scene);
+
+  @override String get name => 'Crate';
+  @override Vector3 get focus => Vector3(0, 0.5, 0);    // where a camera looks
+  @override double get viewDistance => 4;               // how far back it stands
+
+  @override
+  void build() {
+    root = scene.group();
+    final b = MeshBuilder()..color = Vector4(0.5, 0.35, 0.2, 1);
+    b.roundedBox(Vector3(0, 0.5, 0), Vector3(1, 1, 1), 0.04, steps: 2);
+    scene.add(b.build(), parent: root, surface: Surface(specular: 0.2));
+  }
+
+  // Optional: animate every frame, and offer buttons.
+  @override void tick(double dt) {}
+  @override List<ModelAction> get actions => <ModelAction>[];
+}
+```
+
+A vehicle extends `Vehicle` instead and builds its body in `buildBody()`
+(wheels with `addWheels`, lamps through `headlamps`/`taillamps`,
+`drive()` to roll and steer, `setTravel()` for suspension).
 
 ### Conventions (follow them)
 
@@ -324,10 +367,22 @@ when it covers 80 pixels.
 
 ---
 
-## 8. Checking your work: the showroom is the bench
+## 8. Checking your work: the model bench
 
-Register your model in `demos/showroom/lib/src/garage.dart` and run the
-showroom (`flutter run`):
+Every app has a `lib/bench.dart` listing its models:
+
+```dart
+import 'package:flutter3d/bench.dart';
+
+final List<BenchEntry> kBenchModels = <BenchEntry>[
+  (id: 'crate', label: 'Crate', make: Crate.new),     // id: file names for stills and exports
+];
+
+void main() => runBench(kBenchModels, title: 'My game models');
+```
+
+Run it with `flutter run -t lib/bench.dart` (the showroom app is a bench
+already: register its models in `demos/showroom/lib/src/garage.dart`):
 
 - **Hot reload rebuilds the model.** Edit its code, press `r`, and the
   vehicle is built again from the new code, keeping the camera where it
@@ -341,7 +396,22 @@ showroom (`flutter run`):
   - *Stats*: triangles, meshes and the model's length, width and height.
 - **Drag** to orbit; **pinch** (or scroll, or a trackpad pinch) to zoom.
 
-Besides the app:
+- **Actions** are buttons; the light switch calls `setLights`.
+
+Every app also keeps two tools and a test, all built on
+`package:flutter3d/bench_tools.dart`:
+
+- `tool/preview_test.dart` (`renderPreviews`): turnaround stills of every
+  bench model to `build/preview` (`ONLY=<id>` for one);
+- `tool/export_test.dart` (`exportModels`): a `.glb` of each to
+  `build/export`;
+- `test/models_test.dart`: builds every bench model, runs its actions
+  and ticks, and checks its triangle count and size are sane.
+
+(Gridiron's are `tool/bench_preview_test.dart` and
+`tool/bench_export_test.dart`; its older tools render the broadcast.)
+
+Besides the bench:
 
 - **Preview stills:** `demos/showroom/tool/preview_test.dart` renders
   turnaround stills to `build/preview/` (`ONLY=<id>` for one vehicle).
@@ -384,27 +454,30 @@ Besides the app:
 
 ---
 
-## 10. A new vehicle, step by step
+## 10. A new model, step by step
 
-1. Copy `airplane.dart` or `fire_truck.dart` (whichever is closer) to
-   `lib/src/<name>.dart` and rename the class.
+1. Copy the closest example (`airplane.dart`, `fire_truck.dart`,
+   `fighter_jet.dart`, or a `Model` like `Crate` above) to
+   `lib/src/<name>.dart` in the app that needs it, and rename the class.
 2. Replace the constants with your reference dimensions.
 3. Rebuild the main surfaces (`_fuselage` / `_cab` and `_body`) to match
    the side and front views; run the preview tool.
 4. Add the details material by material.
 5. Override `name`, `blurb`, `focus`, `viewDistance`, `noseView`,
    `tailView`, and `tick` for anything that moves.
-6. Register it in `garage.dart` so it appears in the picker and in the
-   preview tool.
-7. Check it in the app on the GPU device, count triangles, then tune.
+6. Add it to the app's `lib/bench.dart` (the showroom's `garage.dart`),
+   so it appears on the bench, in the stills, the exports and the models
+   test.
+7. Check it on the bench on the GPU device (the iOS simulator, macOS or
+   Chrome) with the debug menu, then use the same class in the game.
 
 ---
 
 ## 11. Using a model elsewhere
 
-**In another flutter3d app.** A model is a Dart class that builds into
-any `Scene3D`. Copy its file (it only imports `package:flutter3d/...`),
-then:
+**In a game.** Use the same class the bench shows. A model only imports
+`package:flutter3d/...`, so it can move between apps by copying its
+file. Then:
 
 ```dart
 import 'package:flutter3d/flutter3d.dart';
@@ -425,8 +498,7 @@ git dependency) and, on iOS and macOS, `FLTEnableFlutterGPU` in its
 **In other tools (Blender, three.js, Unity, Godot).** Export it as glTF:
 
 ```bash
-cd demos/showroom
-flutter test tool/export_test.dart              # every vehicle
+flutter test tool/export_test.dart              # every model on the app's bench
 ONLY=fire_truck flutter test tool/export_test.dart
 ```
 
