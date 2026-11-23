@@ -250,7 +250,8 @@ class Parts {
 /// The same as [ModelAction] (the name it had before [Model] existed).
 typedef VehicleAction = ModelAction;
 
-/// A vehicle in the showroom: the entity tree and what animates it.
+/// A vehicle: a [Model] with a sprung [body], wheels on steering knuckles
+/// and lamps.
 abstract class Vehicle extends Model {
   Vehicle(super.scene);
 
@@ -278,10 +279,13 @@ abstract class Vehicle extends Model {
   /// brake caliper) to them.
   List<Entity> get knuckles => List<Entity>.unmodifiable(_knuckles);
 
+  /// Where [body] sits on the root: raised for a lifted truck.
+  Vector3 get bodyOffset => Vector3.zero();
+
   @override
   void build() {
     root = scene.group();
-    body = scene.group(parent: root);
+    body = scene.group(parent: root, position: bodyOffset);
     buildBody();
     setLights(headlights: true);
   }
