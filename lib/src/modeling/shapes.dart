@@ -167,7 +167,6 @@ void liftingSurface({
   double fracOf(double s, double localX) => ((leadingZ(s) + localX) / chord(s)).clamp(0.0, 1.0);
 
   final tanD = math.tan(dihedral);
-  final mid = (x0 + span) / 2;
   for (final b in builders) {
     b.warp = (p) => Vector3(p.x, p.y + p.z.abs() * tanD, p.z);
   }
@@ -180,7 +179,9 @@ void liftingSurface({
     stations,
     section,
     (s, _, c) => pick(fracOf(s, c.x), s),
-    outwardFrom: Vector3(-(leadingZ(mid) - chord(mid) / 2), y, 0),
+    // Each section's own mid-chord: a swept wing's sections lie metres
+    // apart along the chord, so no one point is inside them all.
+    outwardAt: (s) => Vector2(-(leadingZ(s) - chord(s) / 2), y),
   );
   for (final b in builders) {
     b.pop();

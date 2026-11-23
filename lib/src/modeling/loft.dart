@@ -189,12 +189,19 @@ void _tri(
 /// A plain sweep of an open [profile] (not mirrored), for parts like the
 /// canopy whose section is already whole: every station returns the same
 /// number of points.
+///
+/// Normals face away from [outwardFrom] (in the section's x/y), or, with
+/// [outwardAt], from a point given per station. Use that when the
+/// sections move about along the sweep (a swept, tapered wing): with one
+/// fixed point, a section far from it gets some normals flipped and some
+/// not, and the triangles between them come out inside out.
 void loftOpen(
   List<double> stations,
   List<Vector2> Function(double z) profile,
   LoftPick pick, {
   double creaseDegrees = 28,
   Vector3? outwardFrom,
+  Vector2 Function(double z)? outwardAt,
 }) {
   final rings = <List<Vector3>>[
     for (final z in stations) <Vector3>[for (final p in profile(z)) Vector3(p.x, p.y, z)],
@@ -213,7 +220,10 @@ void loftOpen(
     return d.length2 < 1e-10 ? null : d.normalized();
   }
 
-  final centre = outwardFrom ?? Vector3(0, 0, 0);
+  final fixed = outwardFrom ?? Vector3(0, 0, 0);
+  final centres = <Vector2>[
+    for (final z in stations) outwardAt?.call(z) ?? Vector2(fixed.x, fixed.y),
+  ];
   Vector3 normalAt(int k, int j, int strip) {
     var t = along(strip, j) ?? Vector3(0, 0, 1);
     final other = strip == k ? along(k - 1, j) : along(k, j);
@@ -221,8 +231,8 @@ void loftOpen(
     final nrm = t.cross(across(rings[k], j));
     if (nrm.length2 < 1e-12) return Vector3(0, 1, 0);
     nrm.normalize();
-    final p = rings[k][j];
-    final out = Vector3(p.x - centre.x, p.y - centre.y, 0);
+    final p = rings[k][j], c = centres[k];
+    final out = Vector3(p.x - c.x, p.y - c.y, 0);
     if (out.length2 > 1e-9 && nrm.dot(out) < 0) nrm.negate();
     return nrm;
   }
