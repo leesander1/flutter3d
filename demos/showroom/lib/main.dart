@@ -296,6 +296,22 @@ class _ShowroomState extends State<Showroom> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
+                    // The model's own actions (fire a missile...).
+                    if (v.actions.isNotEmpty) ...<Widget>[
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: <Widget>[
+                          for (final a in v.actions)
+                            FilledButton.tonal(
+                              onPressed: () => setState(a.run),
+                              child: Text(a.label),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,

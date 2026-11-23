@@ -246,6 +246,9 @@ class Parts {
   final MeshBuilder amber = MeshBuilder()..color = rgb(1, 0.55, 0.08);
 }
 
+/// A button's worth of behaviour a model offers: a [label] and what to [run].
+typedef VehicleAction = ({String label, void Function() run});
+
 /// A vehicle in the showroom: the entity tree and what animates it.
 abstract class Vehicle {
   Vehicle(this.scene);
@@ -282,6 +285,12 @@ abstract class Vehicle {
   /// Called every frame with the seconds since the last one: spin a
   /// propeller, flash warning lights.
   void tick(double dt) {}
+
+  /// Things the model can do on demand (fire a missile, open the doors),
+  /// for an app to offer as buttons. The labels may change with the
+  /// model's state ("Afterburner on" / "off"), so read them again after
+  /// running one.
+  List<VehicleAction> get actions => const <VehicleAction>[];
 
   void build() {
     root = scene.group();

@@ -11,6 +11,7 @@ The worked examples are in `demos/showroom/lib/src/`:
 | File | What it shows |
 | --- | --- |
 | `airplane.dart` | A light airplane: a lofted fuselage, wings and tail from an airfoil, gear in fairings, a spinning propeller, navigation lights and strobes. |
+| `fighter_jet.dart` | A fighter jet: a blended fuselage, a bubble canopy with the pilot, swept wings, canted twin tails, afterburner plumes, and missiles that fire (drop, motor, smoke trail, reload) from the showroom's buttons. |
 | `fire_truck.dart` | A fire engine: a boxy body from side-view outlines with wheel arches cut in, roll-up doors, a pump panel, ladders, dual rear wheels and flashing warning lights. |
 | `carnival.dart`, `escalade.dart` | Cars: a lofted lower body (`Hull`), a greenhouse, decals for lamps and trim, matched to reference photos. |
 The shared helpers they use are in the engine: `import
@@ -279,6 +280,21 @@ void tick(double dt) {
   dual rear wheels.
 - Fast spinners (propellers, rotors) alias at 60 fps above a few turns a
   second; show them spinning slowly, or swap in a blurred disc.
+- **Actions:** a model offers things to do on demand through
+  `Vehicle.actions`, a list of `(label:, run:)`. The showroom shows them
+  as buttons; a game can call the same functions (`FighterJet.fire()`).
+- **Showing and hiding parts:** `setVisible` hides an entity's own mesh,
+  not its children's; hide every entity in `subtreeOf(world, group)` to
+  hide a group (the missile flames, the afterburner plumes).
+- **Projectiles:** keep a fired part on the model's tree and move it from
+  `tick` along a simple path (drop, then accelerate), hide it once it is
+  out of sight, and grow a fresh one back onto its rail to reload
+  (`fighter_jet.dart`, `_fly`).
+- **Smoke and exhaust trails:** a `ParticleEmitter` only spawns where its
+  entity is, and something fast covers metres a frame, so a trail comes
+  out as beads. Lay the particles yourself with `emitter.burst(1, at)`
+  every 10 to 15 cm along the stretch covered since the last frame, and
+  stop once it is out of sight to keep the count down.
 
 ---
 
@@ -287,6 +303,7 @@ void tick(double dt) {
 | Model | Triangles |
 | --- | --- |
 | Fire engine | 22,000 |
+| Fighter jet | 22,000 |
 | Airplane | 27,000 |
 | Escalade | 107,000 |
 | Carnival | 177,000 |

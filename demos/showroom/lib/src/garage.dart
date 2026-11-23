@@ -6,6 +6,7 @@ import 'package:flutter3d/flutter3d.dart';
 import 'airplane.dart';
 import 'carnival.dart';
 import 'escalade.dart';
+import 'fighter_jet.dart';
 import 'fire_truck.dart';
 import 'package:flutter3d/modeling.dart';
 
@@ -18,4 +19,5 @@ final List<GarageEntry> kGarage = <GarageEntry>[
   (id: 'escalade', label: 'Escalade', make: Escalade.new),
   (id: 'airplane', label: 'Airplane', make: Airplane.new),
   (id: 'fire_truck', label: 'Fire truck', make: FireTruck.new),
+  (id: 'fighter_jet', label: 'Fighter jet', make: FighterJet.new),
 ];
