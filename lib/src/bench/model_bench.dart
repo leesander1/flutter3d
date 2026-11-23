@@ -115,7 +115,25 @@ class _ModelBenchState extends State<ModelBench> {
   /// Camera poses carried across a hot reload.
   final Map<int, (double, double, double)> _poses = <int, (double, double, double)>{};
 
-  _Stage get _stage => _stages.putIfAbsent(_index, () => _apply(_Stage(widget.models[_index], widget.studio)));
+  /// The shown model's stage, once built.
+  _Stage? get _stage => _stages[_index];
+
+  /// Build the shown model's stage just after the next frame, so the screen
+  /// (and a spinner) appears first instead of a blank wait while a big
+  /// model is built.
+  bool _building = false;
+  void _buildSoon() {
+    if (_building) return;
+    _building = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // One more frame, so the spinner is actually on screen.
+      Future<void>.delayed(const Duration(milliseconds: 16), () {
+        _building = false;
+        if (!mounted || _stages.containsKey(_index)) return;
+        setState(() => _stages[_index] = _apply(_Stage(widget.models[_index], widget.studio)));
+      });
+    });
+  }
 
   _Stage _apply(_Stage s) {
     final pose = _poses.remove(_index);
@@ -160,30 +178,63 @@ class _ModelBenchState extends State<ModelBench> {
   }
 
   void _frame(double dt) {
+    final stage = _stage;
+    if (stage == null) return;
     _idle += dt;
-    _stage.model.tick(dt);
+    stage.model.tick(dt);
     // Drift round slowly when left alone.
-    if (_idle > 2.5) _stage.orbit.yaw += dt * 0.2;
+    if (_idle > 2.5) stage.orbit.yaw += dt * 0.2;
   }
 
   void _pick(int i) {
     if (i == _index) return;
     setState(() {
       _index = i;
-      _stage.model.setLights(headlights: _lights);
+      _stage?.model.setLights(headlights: _lights);
     });
   }
 
   void _toggleLights() {
     setState(() => _lights = !_lights);
-    _stage.model.setLights(headlights: _lights);
+    _stage?.model.setLights(headlights: _lights);
+  }
+
+  /// Which renderer drew the last frame, and why not the GPU if not.
+  String _renderer(Scene3D scene) {
+    if (scene.drawnOnGpu) return 'Renderer: GPU';
+    if (_wire) return 'Renderer: canvas (wireframe)';
+    final why = GpuSceneDevice.lastError;
+    return 'Renderer: canvas${why == null ? '' : ' (GPU: $why)'}';
   }
 
   @override
   Widget build(BuildContext context) {
     final stage = _stage;
-    final m = stage.model;
     final models = widget.models;
+    if (stage == null) {
+      _buildSoon();
+      return Scaffold(
+        body: Stack(
+          children: <Widget>[
+            Positioned.fill(child: CustomPaint(painter: _Backdrop(widget.backdrop))),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Building ${models[_index].label}…',
+                    style: const TextStyle(fontSize: 14, color: Color(0xFF9A9CA2)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final m = stage.model;
     return Scaffold(
       body: Stack(
         children: <Widget>[
@@ -196,16 +247,16 @@ class _ModelBenchState extends State<ModelBench> {
                   onPointerDown: (_) => _idle = 0,
                   onPointerMove: (_) => _idle = 0,
                   onPointerSignal: (_) => _idle = 0,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 450),
-                    child: Scene3DView(
-                      // The wireframe is drawn by the canvas device.
-                      key: ValueKey<String>('$_index-$_wire-$_generation'),
-                      useGpu: !_wire,
-                      scene: stage.scene,
-                      orbit: stage.orbit,
-                      onFrame: _frame,
-                    ),
+                  // One view at a time (no cross-fade): each holds a GPU
+                  // device with full-screen buffers, and two at once can run
+                  // a phone short of memory.
+                  child: Scene3DView(
+                    // The wireframe is drawn by the canvas device.
+                    key: ValueKey<String>('$_index-$_wire-$_generation'),
+                    useGpu: !_wire,
+                    scene: stage.scene,
+                    orbit: stage.orbit,
+                    onFrame: _frame,
                   ),
                 );
               },
@@ -279,12 +330,17 @@ class _ModelBenchState extends State<ModelBench> {
                     if (_stats)
                       Padding(
                         padding: const EdgeInsets.only(top: 10),
-                        child: Text(
-                          stage.stats.describe(),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFFB8BAC0),
-                            fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                        // Refreshed every second: the renderer can change
+                        // after the first frames.
+                        child: StreamBuilder<int>(
+                          stream: Stream<int>.periodic(const Duration(seconds: 1), (i) => i),
+                          builder: (context, _) => Text(
+                            '${stage.stats.describe()}\n${_renderer(stage.scene)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFFB8BAC0),
+                              fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+                            ),
                           ),
                         ),
                       ),

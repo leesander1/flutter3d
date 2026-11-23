@@ -367,6 +367,13 @@ class _Scene3DViewState extends State<Scene3DView>
 
   GpuSceneDevice? _gpu;
   bool _gpuTried = false;
+
+  /// GPU devices that have failed in this view: after a failure the view
+  /// draws with the canvas device and tries a fresh GPU device a little
+  /// later (a phone short of memory for a moment, say while another view
+  /// is still on screen), up to a few times.
+  int _gpuFailures = 0;
+  static const int _gpuRetries = 3;
   Size _size = Size.zero;
   double _dpr = 1;
 
@@ -391,10 +398,18 @@ class _Scene3DViewState extends State<Scene3DView>
     final gpu = _gpu;
     if (gpu == null || _size.isEmpty) return;
     if (!gpu.isAlive) {
-      // The device gave up (lost, or the backend cannot do it): go back to
-      // the canvas device.
+      // The device gave up (lost, short of memory, or the backend cannot do
+      // it): draw with the canvas device for now, and try a fresh GPU
+      // device shortly.
       gpu.dispose();
       setState(() => _gpu = null);
+      if (++_gpuFailures <= _gpuRetries) {
+        Future<void>.delayed(Duration(milliseconds: 400 * _gpuFailures), () {
+          if (!mounted || _gpu != null) return;
+          _gpuTried = false;
+          _startGpu();
+        });
+      }
       return;
     }
     widget.scene.renderGpu(
