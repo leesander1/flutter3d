@@ -11,3 +11,4 @@ export 'src/modeling/loft.dart';
 export 'src/modeling/shapes.dart';
 export 'src/modeling/vehicle.dart';
 export 'src/modeling/inspect.dart';
+export 'src/modeling/model.dart';

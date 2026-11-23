@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import '../../flutter3d.dart';
 
 import 'loft.dart';
+import 'model.dart';
 
 Vector4 rgb(double r, double g, double b, [double a = 1]) => Vector4(r, g, b, a);
 
@@ -246,52 +247,38 @@ class Parts {
   final MeshBuilder amber = MeshBuilder()..color = rgb(1, 0.55, 0.08);
 }
 
-/// A button's worth of behaviour a model offers: a [label] and what to [run].
-typedef VehicleAction = ({String label, void Function() run});
+/// The same as [ModelAction] (the name it had before [Model] existed).
+typedef VehicleAction = ModelAction;
 
 /// A vehicle in the showroom: the entity tree and what animates it.
-abstract class Vehicle {
-  Vehicle(this.scene);
-
-  final Scene3D scene;
-
-  /// Everything hangs off this: move or turn it to place the vehicle.
-  late final Entity root;
+abstract class Vehicle extends Model {
+  Vehicle(super.scene);
 
   /// The sprung body (pitched and rolled for weight transfer).
   late final Entity body;
 
   final List<Entity> _knuckles = <Entity>[];
   final List<Entity> _wheels = <Entity>[];
-  double _spin = 0, steer = 0;
-  double _wheelRadius = 0.35;
+  final List<double> _radii = <double>[];
+  final List<Vector3> _homes = <Vector3>[];
+  double _rolled = 0, steer = 0;
 
   final Surface headlamps = Surface(specular: 0.8, shininess: 60, depthBias: -0.35);
   final Surface taillamps = Surface(specular: 0.6, shininess: 40, depthBias: -0.35);
   final Surface signals = Surface(specular: 0.6, shininess: 40, depthBias: -0.35);
 
-  /// The showroom card: name, and one line about the model.
-  String get name;
-  String get blurb;
-
-  /// Where the camera should look, and how far back it should stand.
-  Vector3 get focus;
-  double get viewDistance;
-
-  /// Close-up targets for the preview tool: the front and the back.
+  @override
   Vector3 get noseView => Vector3(0, 0.75, 2.3);
+
+  @override
   Vector3 get tailView => Vector3(0, 0.95, -2.5);
 
-  /// Called every frame with the seconds since the last one: spin a
-  /// propeller, flash warning lights.
-  void tick(double dt) {}
+  /// The steering knuckles, one per wheel: fronts first (left, right), then
+  /// each rear pair. Add parts that turn with the wheel but don't roll (a
+  /// brake caliper) to them.
+  List<Entity> get knuckles => List<Entity>.unmodifiable(_knuckles);
 
-  /// Things the model can do on demand (fire a missile, open the doors),
-  /// for an app to offer as buttons. The labels may change with the
-  /// model's state ("Afterburner on" / "off"), so read them again after
-  /// running one.
-  List<VehicleAction> get actions => const <VehicleAction>[];
-
+  @override
   void build() {
     root = scene.group();
     body = scene.group(parent: root);
@@ -363,23 +350,36 @@ abstract class Vehicle {
     required double rearZ,
     double? rearTrack,
     double? rearInner,
+    Mesh? rearWheel,
+    double? rearRadius,
+    Surface? tyre,
   }) {
-    _wheelRadius = radius;
-    final tyre = Surface(specular: 0.4, shininess: 34);
+    final surface = tyre ?? Surface(specular: 0.4, shininess: 34);
     final rear = <double>[rearTrack ?? track, ?rearInner];
     // Fronts first (they steer), then each rear pair: even = left.
-    final spots = <(double, double)>[
-      (track, frontZ),
-      for (final x in rear) (x, rearZ),
+    final spots = <(double, double, Mesh, double)>[
+      (track, frontZ, wheel, radius),
+      for (final x in rear) (x, rearZ, rearWheel ?? wheel, rearRadius ?? radius),
     ];
-    for (final (x, z) in spots) {
+    for (final (x, z, mesh, r) in spots) {
       for (final side in <double>[1, -1]) {
-        final knuckle = scene.group(parent: root, position: Vector3(side * x, radius, z));
+        final home = Vector3(side * x, r, z);
+        final knuckle = scene.group(parent: root, position: home);
         _knuckles.add(knuckle);
-        _wheels.add(scene.add(wheel, parent: knuckle, surface: tyre));
+        _homes.add(home);
+        _radii.add(r);
+        _wheels.add(scene.add(mesh, parent: knuckle, surface: surface));
       }
     }
     _poseWheels();
+  }
+
+  /// Raise (+) or drop (-) each wheel from its ride height by [travel]
+  /// metres, in [knuckles] order: the suspension articulating.
+  void setTravel(List<double> travel) {
+    for (int i = 0; i < _knuckles.length && i < travel.length; i++) {
+      scene.setPosition(_knuckles[i], _homes[i] + Vector3(0, travel[i], 0));
+    }
   }
 
   void _poseWheels() {
@@ -388,7 +388,8 @@ abstract class Vehicle {
       final left = i.isEven;
       scene.setRotation(_knuckles[i], Quaternion.axisAngle(yAxis, i < 2 ? steer : 0));
       final face = Quaternion.axisAngle(yAxis, left ? 0 : math.pi);
-      final roll = Quaternion.axisAngle(xAxis, left ? _spin : -_spin);
+      final spin = (_rolled / _radii[i]) % (2 * math.pi);
+      final roll = Quaternion.axisAngle(xAxis, left ? spin : -spin);
       scene.setRotation(_wheels[i], face * roll);
     }
   }
@@ -396,11 +397,13 @@ abstract class Vehicle {
   /// Roll the wheels for [metres] of travel and set the steering angle
   /// (radians, positive = left).
   void drive(double metres, {double? steerAngle}) {
-    _spin = (_spin + metres / _wheelRadius) % (2 * math.pi);
+    // Kept within a few thousand turns so the angle stays precise.
+    _rolled = (_rolled + metres) % 10000;
     if (steerAngle != null) steer = steerAngle;
     _poseWheels();
   }
 
+  @override
   void setLights({bool? headlights, bool? brake}) {
     if (headlights != null) {
       headlamps.emissive = headlights ? 1.0 : 0.15;

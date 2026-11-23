@@ -1,12 +1,14 @@
-/// The studio the vehicles stand in: lights, floor, backdrop.
+/// The bench's studio: lights, a floor that fades out, a backdrop, and
+/// guides (a 1 m grid and axes) for checking a model's size and direction.
 library;
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+
+import '../../flutter3d.dart';
+import '../modeling/shapes.dart';
 
 /// A dark studio scene: a key light, a cool fill, a warm rim, soft ground
 /// shadow, and a floor disc that fades into the backdrop.
