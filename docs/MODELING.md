@@ -13,9 +13,11 @@ The worked examples are in `demos/showroom/lib/src/`:
 | `airplane.dart` | A light airplane: a lofted fuselage, wings and tail from an airfoil, gear in fairings, a spinning propeller, navigation lights and strobes. |
 | `fire_truck.dart` | A fire engine: a boxy body from side-view outlines with wheel arches cut in, roll-up doors, a pump panel, ladders, dual rear wheels and flashing warning lights. |
 | `carnival.dart`, `escalade.dart` | Cars: a lofted lower body (`Hull`), a greenhouse, decals for lamps and trim, matched to reference photos. |
-| `vehicle.dart`, `loft.dart`, `shapes.dart` | The shared helpers described below. |
+The shared helpers they use are in the engine: `import
+'package:flutter3d/modeling.dart';` (section 3).
 
-Run the showroom to see them all: `cd demos/showroom && flutter run`.
+Run the showroom to see them all: `cd demos/showroom && flutter run`. It is
+also the bench for building models (section 8).
 
 ---
 
@@ -110,10 +112,10 @@ Every call takes an optional `color:` (`Vector4`, rgba 0..1). Vertex
 colours times the `Surface` lighting give the final look; textures are
 optional.
 
-### Showroom helpers (`demos/showroom/lib/src/`)
+### The modelling library (`package:flutter3d/modeling.dart`)
 
-These are not in the engine yet; copy the files you need into your
-project.
+Import it next to `package:flutter3d/flutter3d.dart`. The sources are in
+`lib/src/modeling/`.
 
 | Helper | File | Use it for |
 | --- | --- | --- |
@@ -132,6 +134,12 @@ project.
 | `tube(builder, a, b, radius)` | `shapes.dart` | A round tube between two points: pipes, rungs, antennas. |
 | `liftingSurface(...)` / `naca(x)` | `shapes.dart` | A wing or tailplane with a real airfoil section, taper, dihedral, rounded tips and exact panel lines. |
 | `ellipsoidLoft(stations, halfWidth, halfHeight, centreY, pick)` | `shapes.dart` | Teardrop and pod shapes: wheel fairings, tanks, nacelles. |
+| `measureModel(scene, root)` | `inspect.dart` | Triangles, meshes and the real size (L × W × H) of a model. |
+
+And in the engine itself (`package:flutter3d/flutter3d.dart`):
+`exportGlb(scene, root:)` saves a model as a `.glb` file (section 11),
+`subtreeOf(world, root)` lists an entity and everything under it, and
+`worldMatrixOf(world, entity)` gives an entity's world transform.
 
 ---
 
@@ -213,9 +221,27 @@ iPhone that the Mac simulator never showed. In order of preference:
 2. **Make it a solid insert.** Give a marking more thickness than the
    panel it sits in, so it stands proud on both faces (the bands on the
    airplane's fin are extrusions 8 mm thicker than the fin).
-3. **Stand it proud by real distance**: at least 3 to 5 mm at vehicle
-   scale, more for things seen from far away, and draw it with a
-   material that has a negative `depthBias`. Decals take a `lift`.
+3. **Stand it proud by real distance**: at least 5 mm to 1 cm at
+   vehicle scale, more for things seen from far away. Decals take a
+   `lift`. Never let two details share their outer face (a stripe
+   crossing a panel line at the same height): give each its own depth.
+
+### Depth bias grows with distance
+
+A negative `depthBias` pulls a material toward the camera by a fixed
+amount of *depth*, not of metres, and in metres that amount grows with
+the square of the distance: a few millimetres up close, about 25 cm at
+60 m (where the showroom stands in portrait). Anything drawn with a
+biased material that sits just *inside* the body (a fuel tank, steps
+tucked under a cab, tyres inside wheel fairings) then shows through the
+body from far away. `Vehicle.addParts` biases trim, glass and lamps so
+that decals on curved bodies win; so:
+
+- keep parts that sit inside or behind the body in an unbiased material
+  (`Parts.plastic`, or a `Surface` of your own), or move them outside
+  it;
+- for a model whose details all stand clearly proud, call
+  `addParts(parts, paint, trimBias: false)` (the fire engine does).
 
 ### Long, thin decals
 
@@ -266,19 +292,13 @@ void tick(double dt) {
 | Carnival | 177,000 |
 
 Keep a hero model under about 150,000 triangles and a background one
-under 20,000. Count them with a throwaway test:
+under 20,000. The showroom's debug menu shows the count (section 8), and
+so does `measureModel`:
 
 ```dart
-test('triangles', () {
-  final scene = buildStudio(floor: false);
-  Airplane(scene).build();
-  var total = 0;
-  for (final e in scene.world.entities) {
-    final r = scene.world.componentOf<MeshRender>(e);
-    if (r != null) total += r.mesh.vertexCount ~/ 3;
-  }
-  print('$total triangles');
-});
+final plane = Airplane(scene)..build();
+print(measureModel(scene, plane.root));
+// 28,100 triangles · 14 meshes · 8.49 L × 11.01 W × 2.82 H m
 ```
 
 Where the triangles go: lathe and cylinder `segments`, loft station
@@ -287,7 +307,24 @@ when it covers 80 pixels.
 
 ---
 
-## 8. Checking your work
+## 8. Checking your work: the showroom is the bench
+
+Register your model in `demos/showroom/lib/src/garage.dart` and run the
+showroom (`flutter run`):
+
+- **Hot reload rebuilds the model.** Edit its code, press `r`, and the
+  vehicle is built again from the new code, keeping the camera where it
+  was.
+- **The debug menu** (the bug button) has:
+  - *Wireframe*: every triangle, with the floor hidden (drawn by the
+    canvas device);
+  - *Grid & axes*: a 1 m grid on the floor and arrows along x (red,
+    left), y (green, up) and z (blue, forward), for checking size and
+    direction;
+  - *Stats*: triangles, meshes and the model's length, width and height.
+- **Drag** to orbit; **pinch** (or scroll, or a trackpad pinch) to zoom.
+
+Besides the app:
 
 - **Preview stills:** `demos/showroom/tool/preview_test.dart` renders
   turnaround stills to `build/preview/` (`ONLY=<id>` for one vehicle).
@@ -326,6 +363,7 @@ when it covers 80 pixels.
 - [ ] Moving parts on their own entities, pivoted at the hinge.
 - [ ] Checked on the GPU device, and on a phone if layered or thin.
 - [ ] Triangle count measured.
+- [ ] Parts inside the body not drawn with a biased material.
 
 ---
 
@@ -342,3 +380,43 @@ when it covers 80 pixels.
 6. Register it in `garage.dart` so it appears in the picker and in the
    preview tool.
 7. Check it in the app on the GPU device, count triangles, then tune.
+
+---
+
+## 11. Using a model elsewhere
+
+**In another flutter3d app.** A model is a Dart class that builds into
+any `Scene3D`. Copy its file (it only imports `package:flutter3d/...`),
+then:
+
+```dart
+import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d/modeling.dart';
+
+final truck = FireTruck(scene)..build();
+scene.setPosition(truck.root, Vector3(4, 0, -10));       // place it
+scene.setRotation(truck.root, Quaternion.axisAngle(Vector3(0, 1, 0), 0.6));
+// every frame:
+truck.tick(dt);                                          // lights, propellers
+truck.drive(metres, steerAngle: 0.1);                    // wheels
+```
+
+The app needs a dependency on the engine (`flutter3d: path: ...` or a
+git dependency) and, on iOS and macOS, `FLTEnableFlutterGPU` in its
+`Info.plist`.
+
+**In other tools (Blender, three.js, Unity, Godot).** Export it as glTF:
+
+```bash
+cd demos/showroom
+flutter test tool/export_test.dart              # every vehicle
+ONLY=fire_truck flutter test tool/export_test.dart
+```
+
+The files go to `build/export/<id>.glb`. In your own code,
+`exportGlb(scene, root: model.root)` returns the bytes. The export
+keeps the part tree (each moving part is its own node), vertex colours,
+and materials from the surfaces (glossy or rough, metallic, see-through
+glass, emissive lamps, unlit). It writes the current pose only, and no
+textures. glTF's axes and units match the engine's, so nothing is
+converted.
