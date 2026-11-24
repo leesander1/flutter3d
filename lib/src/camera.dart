@@ -17,6 +17,22 @@ class Camera {
 
   Vector3 position;
   Vector3 lookAt;
+
+  /// Which way is up for the camera: world up by default. Tilt it to roll
+  /// the view (a chase camera banking with an aircraft). If it lines up
+  /// with the view direction, world up is used instead.
+  Vector3 up = Vector3(0, 1, 0);
+
+  /// The camera's right and up directions in the world, from [up] (or
+  /// world up when [up] lies along the view).
+  (Vector3, Vector3) axes() {
+    final forward = (lookAt - position).normalized();
+    var right = forward.cross(up);
+    if (right.length2 < 1e-9) right = forward.cross(Vector3(0, 1, 0));
+    if (right.length2 < 1e-9) right = Vector3(1, 0, 0);
+    right.normalize();
+    return (right, right.cross(forward).normalized());
+  }
   double fovDegrees;
   double near;
   double far;
@@ -31,9 +47,7 @@ class Camera {
   /// Right-handed view matrix looking from [position] toward [lookAt].
   Matrix4 viewMatrix() {
     final forward = (lookAt - position).normalized();
-    final up = Vector3(0, 1, 0);
-    final right = forward.cross(up).normalized();
-    final trueUp = right.cross(forward).normalized();
+    final (right, trueUp) = axes();
 
     // The camera's axes are the ROWS of the rotation (world -> view).
     final m = Matrix4.zero();

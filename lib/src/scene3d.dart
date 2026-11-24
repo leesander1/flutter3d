@@ -80,14 +80,10 @@ class Scene3D {
     morph.update(world, dt);
     animation.update(world, dt);
     skinning.update(world, dt);
-    final forward = (camera.lookAt - camera.position)..normalize();
-    final right = forward.cross(Vector3(0, 1, 0));
-    if (right.length2 > 1e-9) {
-      right.normalize();
-      particles
-        ..cameraRight = right
-        ..cameraUp = right.cross(forward);
-    }
+    final (right, up) = camera.axes();
+    particles
+      ..cameraRight = right
+      ..cameraUp = up;
     particles.update(world, dt);
   }
 
