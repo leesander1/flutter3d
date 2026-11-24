@@ -293,19 +293,35 @@ void decal(
     area += p.x * q.y - q.x * p.y;
   }
   outline = area >= 0 ? pts : pts.reversed.toList();
+  // Each point is placed once, however many triangles share it.
+  final placed = <(double, double), (Vector3, Vector3)>{};
+  (Vector3, Vector3) at(Vector2 p) => placed.putIfAbsent((p.x, p.y), () => place(p));
+  final m2 = maxEdge * maxEdge;
+  // Halve the longest edge until every edge is under [maxEdge]. (Splitting
+  // all three edges at once turns a long sliver into thousands of
+  // needlessly tiny triangles.)
   void split(Vector2 a, Vector2 c1, Vector2 c2, int depth) {
-    final m2 = maxEdge * maxEdge;
-    if (depth < 7 && (a.distanceToSquared(c1) > m2 || c1.distanceToSquared(c2) > m2 || c2.distanceToSquared(a) > m2)) {
-      final ab = (a + c1) * 0.5, bc = (c1 + c2) * 0.5, ca = (c2 + a) * 0.5;
-      split(a, ab, ca, depth + 1);
-      split(ab, c1, bc, depth + 1);
-      split(ca, bc, c2, depth + 1);
-      split(ab, bc, ca, depth + 1);
+    final ab = a.distanceToSquared(c1), bc = c1.distanceToSquared(c2), ca = c2.distanceToSquared(a);
+    final longest = math.max(ab, math.max(bc, ca));
+    if (depth < 24 && longest > m2) {
+      if (longest == ab) {
+        final m = (a + c1) * 0.5;
+        split(a, m, c2, depth + 1);
+        split(m, c1, c2, depth + 1);
+      } else if (longest == bc) {
+        final m = (c1 + c2) * 0.5;
+        split(a, c1, m, depth + 1);
+        split(a, m, c2, depth + 1);
+      } else {
+        final m = (c2 + a) * 0.5;
+        split(a, c1, m, depth + 1);
+        split(m, c1, c2, depth + 1);
+      }
       return;
     }
-    final (pa, na) = place(a);
-    final (pb, nb) = place(c1);
-    final (pc, nc) = place(c2);
+    final (pa, na) = at(a);
+    final (pb, nb) = at(c1);
+    final (pc, nc) = at(c2);
     _tri(b, pa, pb, pc, na, nb, nc, color);
   }
 

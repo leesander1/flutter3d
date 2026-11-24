@@ -133,6 +133,9 @@ class _ModelBenchState extends State<ModelBench> {
   /// (and a spinner) appears first instead of a blank wait while a big
   /// model is built.
   bool _building = false;
+
+  /// Models whose build threw, with the error.
+  final Map<int, String> _failed = <int, String>{};
   void _buildSoon() {
     if (_building) return;
     _building = true;
@@ -141,7 +144,15 @@ class _ModelBenchState extends State<ModelBench> {
       Future<void>.delayed(const Duration(milliseconds: 16), () {
         _building = false;
         if (!mounted || _stages.containsKey(_index)) return;
-        final stage = _apply(_Stage(widget.models[_index], widget.studio));
+        final _Stage stage;
+        try {
+          stage = _apply(_Stage(widget.models[_index], widget.studio));
+        } catch (e, st) {
+          // Show what went wrong instead of spinning for ever.
+          FlutterError.reportError(FlutterErrorDetails(exception: e, stack: st, library: 'model bench'));
+          setState(() => _failed[_index] = '$e');
+          return;
+        }
         final wanted = _startActions.split(',').map((s) => s.trim()).where((s) => s.isNotEmpty).toSet();
         for (final a in stage.model.actions) {
           if (wanted.contains(a.label)) a.run();
@@ -174,6 +185,7 @@ class _ModelBenchState extends State<ModelBench> {
   @override
   void reassemble() {
     super.reassemble();
+    _failed.clear();
     for (final MapEntry(:key, value: s) in _stages.entries) {
       // (The distance without the portrait fit, which the new stage adds.)
       _poses[key] = (s.orbit.yaw, s.orbit.pitch, s.orbit.distance / s.fit);
@@ -228,7 +240,7 @@ class _ModelBenchState extends State<ModelBench> {
     final stage = _stage;
     final models = widget.models;
     if (stage == null) {
-      _buildSoon();
+      if (!_failed.containsKey(_index)) _buildSoon();
       return Scaffold(
         body: Stack(
           children: <Widget>[
@@ -237,12 +249,21 @@ class _ModelBenchState extends State<ModelBench> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
+                  if (!_failed.containsKey(_index))
+                    const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5)),
                   const SizedBox(height: 14),
                   Text(
-                    'Building ${models[_index].label}…',
+                    _failed.containsKey(_index)
+                        ? "Couldn't build ${models[_index].label}: ${_failed[_index]}"
+                        : 'Building ${models[_index].label}…',
+                    textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 14, color: Color(0xFF9A9CA2)),
                   ),
+                  if (_failed.containsKey(_index))
+                    TextButton(
+                      onPressed: () => setState(() => _index = (_index + 1) % models.length),
+                      child: const Text('Next model'),
+                    ),
                 ],
               ),
             ),
