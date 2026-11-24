@@ -451,6 +451,10 @@ Besides the bench:
 - [ ] Checked on the GPU device, and on a phone if layered or thin.
 - [ ] Triangle count measured.
 - [ ] Parts inside the body not drawn with a biased material.
+- [ ] Rotating vectors in game code: vector_math's `Quaternion.rotated(v)`
+      turns the opposite way to `q.asRotationMatrix()` and `Matrix4.compose`,
+      which the engine draws with. Use `q.asRotationMatrix().transformed(v)`
+      so what you compute matches what you see.
 
 ---
 
