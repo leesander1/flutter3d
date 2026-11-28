@@ -95,26 +95,37 @@ double _headShape(Vector3 p) {
   return d;
 }
 
-/// The ears: long flaps hanging beside the cheeks, tilted out a little.
-double _ears(Vector3 p) {
-  var d = 1.0;
-  for (final s in <double>[1, -1]) {
-    final c = Vector3(s * 0.168, 0.05, 0.03);
-    d = math.min(d, sdEllipsoid(_turnZ(p, c, -s * 0.22), c, Vector3(0.055, 0.14, 0.085)));
-  }
+/// Where each ear hangs from the head (left, then right), in the head's
+/// frame: the ears are their own flaps on these hinges, so they can flop.
+final List<Vector3> _earHinges = <Vector3>[Vector3(0.14, 0.165, 0.03), Vector3(-0.14, 0.165, 0.03)];
+
+/// An ear in its hinge's frame: a long flap hanging beside the cheek,
+/// tilted out a little, its top tucked into the head. [s] is 1 for the
+/// left ear, -1 for the right.
+double _earShape(Vector3 p, double s) {
+  final c = Vector3(s * 0.028, -0.115, 0);
+  var d = sdEllipsoid(_turnZ(p, c, -s * 0.22), c, Vector3(0.055, 0.14, 0.085));
+  d = smoothUnion(d, sdSphere(p, Vector3(-s * 0.012, -0.005, 0), 0.05), 0.03);
   return d;
 }
+
+double _earField(Vector3 p, double s) {
+  final d = _earShape(p, s);
+  return d.abs() > 0.03 ? d : d - 0.01 * _fur(p);
+}
+
+double _leftEar(Vector3 p) => _earField(p, 1);
+double _rightEar(Vector3 p) => _earField(p, -1);
 
 bool _onMuzzle(Vector3 p) => sdEllipsoid(p, Vector3(0, 0.055, 0.2), Vector3(0.095, 0.085, 0.09)) < 0.0;
 
 double _headFur(Vector3 p) {
-  if (_ears(p) < 0.02) return 0.01; // the ears' long fur
   if (_onMuzzle(p)) return 0.002; // short on the face
   return p.y > 0.17 ? 0.01 : 0.006; // fluffy on the topknot
 }
 
 double _headField(Vector3 p) {
-  final d = smoothUnion(_headShape(p), _ears(p), 0.015);
+  final d = _headShape(p);
   return d.abs() > 0.03 ? d : d - _headFur(p) * _fur(p);
 }
 
@@ -161,10 +172,34 @@ double _jawField(Vector3 p) {
   return d.abs() > 0.03 ? d : d - 0.006 * _fur(q);
 }
 
-/// The coat's colour at [p]: darker in the curls' hollows.
-Vector4 _coatAt(Vector3 p, Vector4 base) {
-  final k = 0.82 + 0.26 * _fur(p);
-  return Vector4(base.x * k, base.y * k, base.z * k, 1);
+/// The coat's colour at [p] on the surface of [field]: matte hair, not a
+/// shell. Darker and warmer in the hollows between curls and where parts
+/// meet (under the ears, between the legs, round the neck: occlusion
+/// measured from the field), lighter on the curls' tips, with fine strand
+/// speckle and a soft mottling over it.
+Vector4 _coatAt(Vector3 p, Vector4 base, double Function(Vector3) field) {
+  // The surface's normal, from four samples round the point.
+  const e = 0.006;
+  final f1 = field(Vector3(p.x + e, p.y - e, p.z - e)), f2 = field(Vector3(p.x - e, p.y - e, p.z + e));
+  final f3 = field(Vector3(p.x - e, p.y + e, p.z - e)), f4 = field(Vector3(p.x + e, p.y + e, p.z + e));
+  final n = Vector3(f1 - f2 - f3 + f4, -f1 - f2 + f3 + f4, -f1 + f2 - f3 + f4);
+  if (n.length2 > 1e-20) n.normalize();
+  // How shut in it is: open air gives the step back as the distance.
+  final o1 = field(p + n * 0.02), o2 = field(p + n * 0.055);
+  final occluded = (((0.02 - o1) / 0.02) * 0.5 + ((0.055 - o2) / 0.055) * 0.5).clamp(0.0, 1.0);
+  final ao = 1 - 0.6 * occluded;
+  final curl = _fur(p);
+  final strands = _noise(p.x * 260 + 3, p.y * 260 + 7, p.z * 260 + 1);
+  final mottle = _noise(p.x * 11 + 5, p.y * 11, p.z * 11 + 9);
+  final k = (0.84 + 0.24 * curl) * (0.9 + 0.2 * strands) * (0.94 + 0.12 * mottle) * ao;
+  // Hollows go a warmer, deeper brown; tips a touch more golden.
+  final warm = 1 - curl;
+  return Vector4(
+    (base.x * k * (1 + 0.04 * curl)).clamp(0.0, 1.0),
+    (base.y * k * (1 - 0.06 * warm)).clamp(0.0, 1.0),
+    (base.z * k * (1 - 0.14 * warm)).clamp(0.0, 1.0),
+    1,
+  );
 }
 
 /// Where a ray from [from] along [dir] first meets the head's surface.
@@ -236,7 +271,8 @@ class Luna extends Model {
   @override
   Vector3 get tailView => Vector3(0, 0.55, -0.3);
 
-  final Surface _furSurface = Surface(specular: 0.1, shininess: 12);
+  // Hair is matte: no shiny highlight (that's what made it look plastic).
+  final Surface _furSurface = Surface(specular: 0.02, shininess: 3);
   final Surface _shiny = Surface(specular: 0.9, shininess: 100, reflectivity: 0.2);
 
   // The body's middle: it pitches and bobs about here.
@@ -250,6 +286,13 @@ class Luna extends Model {
 
   late final Entity _body, _head, _tail, _jaw, _tongue;
   final List<Entity> _upperLegs = <Entity>[], _lowerLegs = <Entity>[];
+
+  // The ears: their hinges, and each one's swing (out, back) and speed.
+  final List<Entity> _ears = <Entity>[];
+  final List<Vector2> _earAngle = <Vector2>[Vector2.zero(), Vector2.zero()];
+  final List<Vector2> _earSpin = <Vector2>[Vector2.zero(), Vector2.zero()];
+  final List<Vector3?> _earPos = <Vector3?>[null, null], _earVel = <Vector3?>[null, null];
+  final List<Vector3> _earAcc = <Vector3>[Vector3.zero(), Vector3.zero()];
 
   double _clock = 0;
   _Move _move = _Move.stand;
@@ -286,14 +329,14 @@ class Luna extends Model {
     _body = scene.group(parent: root, position: _centre);
     final holder = scene.group(parent: _body, position: -_centre);
     final body = sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
-        color: (p) => _coatAt(p, _coat));
+        color: (p) => _coatAt(p, _coat, _bodyField));
     scene.add(body, parent: holder, surface: _furSurface);
 
     // Legs: one upper and one lower mesh, shared by all four.
     final upper = sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
-        color: (p) => _coatAt(p, _coat));
+        color: (p) => _coatAt(p, _coat, _upperLeg));
     final lower = sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
-        color: (p) => _coatAt(p, _coat));
+        color: (p) => _coatAt(p, _coat, _lowerLeg));
     for (final hip in _hips) {
       final u = scene.group(parent: _body, position: hip - _centre);
       scene.add(upper, parent: u, surface: _furSurface);
@@ -304,17 +347,24 @@ class Luna extends Model {
     }
 
     _head = scene.group(parent: _body, position: _headPivot - _centre);
-    final head = sdfMesh(_headField, Vector3(-0.27, -0.17, -0.15), Vector3(0.27, 0.34, 0.32), 0.006, color: (p) {
-      if (_ears(p) < 0.012) return _coatAt(p, _coatDark);
-      if (_onMuzzle(p)) return _coatAt(p, _muzzle);
-      return _coatAt(p, _coat);
-    });
+    final head = sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
+        color: (p) => _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField));
     scene.add(head, parent: _head, surface: _furSurface);
+    // The ears, each on its hinge, a shade darker.
+    for (int i = 0; i < 2; i++) {
+      final s = i == 0 ? 1.0 : -1.0;
+      final field = i == 0 ? _leftEar : _rightEar;
+      final ear = sdfMesh(field, Vector3(s > 0 ? -0.08 : -0.13, -0.29, -0.11), Vector3(s > 0 ? 0.13 : 0.08, 0.07, 0.11), 0.006,
+          color: (p) => _coatAt(p, _coatDark, field));
+      final g = scene.group(parent: _head, position: _earHinges[i]);
+      scene.add(ear, parent: g, surface: _furSurface);
+      _ears.add(g);
+    }
     _face();
 
     _tail = scene.group(parent: _body, position: _tailPivot - _centre);
     final tail = sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
-        color: (p) => _coatAt(p, _coat));
+        color: (p) => _coatAt(p, _coat, _tailField));
     scene.add(tail, parent: _tail, surface: _furSurface);
     _pose(0);
   }
@@ -352,7 +402,7 @@ class Luna extends Model {
     // it.
     _jaw = scene.group(parent: _head, position: _jawHinge);
     final jaw = sdfMesh(_jawField, Vector3(-0.09, -0.1, -0.03), Vector3(0.09, 0.03, 0.18), 0.005,
-        color: (p) => _coatAt(p + _jawHinge, _muzzle));
+        color: (p) => _coatAt(p + _jawHinge, _muzzle, (q) => _jawField(q - _jawHinge)));
     scene.add(jaw, parent: _jaw, surface: _furSurface);
     _tongue = scene.group(parent: _jaw, position: Vector3(0, 0.0, 0.06));
     final t = MeshBuilder()..color = _tonguePink;
@@ -612,5 +662,51 @@ class Luna extends Model {
     if (_jump >= 0) _jump += dt;
     _pose(dt);
     _mouth(dt);
+    _flop(dt);
+  }
+
+  /// The ears hang like pendulums from their hinges: they hang plumb when
+  /// the head tilts, swing and bounce as she moves, float out as she falls
+  /// through a jump and flap as she lands.
+  void _flop(double dt) {
+    if (dt <= 0) return;
+    final h = worldMatrixOf(scene.world, _head);
+    final r = h.getRotation()..transpose(); // world to head
+    for (int i = 0; i < 2; i++) {
+      final side = i == 0 ? 1.0 : -1.0;
+      final at = h.transformed3(_earHinges[i].clone());
+      // The hinge's acceleration, smoothed (from its last two moves).
+      final last = _earPos[i];
+      if (last != null) {
+        final v = (at - last) / dt;
+        final lastV = _earVel[i];
+        if (lastV != null) {
+          final a = (v - lastV) / dt;
+          _earAcc[i] += (a - _earAcc[i]) * math.min(1, dt * 20);
+        }
+        _earVel[i] = v;
+      }
+      _earPos[i] = at;
+      // Which way the ear hangs: along gravity less the head's own
+      // acceleration, in the head's frame.
+      final pull = Vector3(0, -9.8, 0) - _earAcc[i];
+      final weight = (pull.length / 9.8).clamp(0.0, 1.0);
+      final d = r.transformed(pull.normalized());
+      final hangOut = math.atan2(d.x, -d.y), hangBack = -math.atan2(d.z, -d.y);
+      // Weightless at the top of a jump: they float up and out.
+      final targetOut = hangOut * weight + side * 0.9 * (1 - weight);
+      final targetBack = hangBack * weight + 0.35 * (1 - weight);
+      // A loose spring, lightly damped: floppy.
+      final steps = (dt / (1 / 120)).ceil().clamp(1, 8);
+      final h2 = dt / steps;
+      for (int k = 0; k < steps; k++) {
+        _earSpin[i].x += (60 * (targetOut - _earAngle[i].x) - 5 * _earSpin[i].x) * h2;
+        _earSpin[i].y += (60 * (targetBack - _earAngle[i].y) - 5 * _earSpin[i].y) * h2;
+        _earAngle[i].x = (_earAngle[i].x + _earSpin[i].x * h2).clamp(-1.3, 1.3);
+        _earAngle[i].y = (_earAngle[i].y + _earSpin[i].y * h2).clamp(-1.2, 1.2);
+      }
+      scene.setRotation(_ears[i],
+          Quaternion.axisAngle(Vector3(0, 0, 1), _earAngle[i].x) * Quaternion.axisAngle(Vector3(1, 0, 0), _earAngle[i].y));
+    }
   }
 }
