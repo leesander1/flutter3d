@@ -63,25 +63,20 @@ Vector3 _turnZ(Vector3 p, Vector3 c, double a) {
 
 // ------------------------------------------------------------------ fields
 
-/// The body, neck and legs, in the dog's frame (before the fur).
+/// The body and neck, in the dog's frame (before the fur).
 double _bodyShape(Vector3 p) {
   var d = sdEllipsoid(p, Vector3(0, 0.37, -0.03), Vector3(0.155, 0.15, 0.25));
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.37, 0.13), Vector3(0.15, 0.17, 0.14)), 0.06);
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.39, -0.19), Vector3(0.15, 0.15, 0.13)), 0.06);
   d = smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.15), Vector3(0, 0.6, 0.22), 0.1, 0.09), 0.05);
-  for (final (x, z) in <(double, double)>[(0.085, 0.15), (-0.085, 0.15), (0.09, -0.18), (-0.09, -0.18)]) {
-    var leg = sdCapsule(p, Vector3(x, 0.33, z), Vector3(x, 0.06, z + 0.01), 0.06, 0.064);
-    leg = smoothUnion(leg, sdEllipsoid(p, Vector3(x, 0.035, z + 0.03), Vector3(0.066, 0.04, 0.082)), 0.03);
-    d = smoothUnion(d, leg, 0.045);
-  }
+  // (The legs are their own parts, jointed, so they can move.)
   return d;
 }
 
-/// How deep the fur is at [p] on the body: fluffier on the chest and the
-/// legs' feathering.
-double _bodyFur(Vector3 p) => p.z > 0.1 && p.y > 0.25 ? 0.008 : (p.y < 0.12 ? 0.007 : 0.005);
+/// How deep the fur is at [p] on the body: fluffier on the chest.
+double _bodyFur(Vector3 p) => p.z > 0.1 && p.y > 0.25 ? 0.008 : 0.005;
 
-double _body(Vector3 p) {
+double _bodyField(Vector3 p) {
   final d = _bodyShape(p);
   // The fur only matters near the skin (it is far cheaper to skip it).
   return d.abs() > 0.03 ? d : d - _bodyFur(p) * _fur(p);
@@ -96,7 +91,6 @@ double _headShape(Vector3 p) {
   for (final s in <double>[1, -1]) {
     d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.07, 0.05, 0.13), Vector3(0.07, 0.06, 0.07)), 0.04);
   }
-  d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.0, 0.17), Vector3(0.065, 0.04, 0.055)), 0.03);
   d = smoothUnion(d, sdCapsule(p, Vector3(0, -0.08, -0.02), Vector3(0, 0.05, 0.02), 0.09), 0.04);
   return d;
 }
@@ -141,6 +135,32 @@ double _tailField(Vector3 p) {
   return d.abs() > 0.03 ? d : d - 0.009 * _fur(p);
 }
 
+// The legs, each in two parts that hinge: the upper leg from the shoulder
+// or hip down to the knee, and the lower leg with its paw. Each is in its
+// own joint's frame (the joint at the origin, the leg hanging down -y).
+const double _upper = 0.16, _hipY = 0.33;
+
+double _upperLeg(Vector3 p) {
+  final d = sdCapsule(p, Vector3(0, 0.05, 0), Vector3(0, -_upper, 0), 0.066, 0.058);
+  return d.abs() > 0.03 ? d : d - 0.005 * _fur(p);
+}
+
+double _lowerLeg(Vector3 p) {
+  var d = sdCapsule(p, Vector3(0, 0.02, 0), Vector3(0, -0.12, 0.008), 0.057, 0.062);
+  d = smoothUnion(d, sdEllipsoid(p, Vector3(0, -0.13, 0.028), Vector3(0.066, 0.04, 0.082)), 0.03);
+  // Feathering: fluffier round the paw.
+  return d.abs() > 0.03 ? d : d - (p.y < -0.06 ? 0.008 : 0.005) * _fur(p);
+}
+
+/// The lower jaw (the beard under the muzzle), in its hinge's frame.
+final Vector3 _jawHinge = Vector3(0, 0.03, 0.1);
+
+double _jawField(Vector3 p) {
+  final q = p + _jawHinge;
+  final d = sdEllipsoid(q, Vector3(0, 0.0, 0.175), Vector3(0.066, 0.038, 0.07));
+  return d.abs() > 0.03 ? d : d - 0.006 * _fur(q);
+}
+
 /// The coat's colour at [p]: darker in the curls' hollows.
 Vector4 _coatAt(Vector3 p, Vector4 base) {
   final k = 0.82 + 0.26 * _fur(p);
@@ -158,6 +178,43 @@ Vector3 _hitHead(Vector3 from, Vector3 dir) {
   return p;
 }
 
+/// Where Luna is in each joint: one frame of an animation. Poses blend
+/// linearly, so moves cross-fade.
+class _Pose {
+  _Pose();
+
+  /// Body: up (m), forward (m) and pitch (radians, + nose down).
+  double y = 0, z = 0, pitch = 0;
+
+  /// Head: pitch (+ nose down) and turn (+ to her left).
+  double headPitch = 0, headTurn = 0;
+
+  /// Legs, front-left, front-right, back-left, back-right: the swing at the
+  /// shoulder or hip (+ the paw goes back) and the bend at the knee
+  /// (+ the paw goes back).
+  final List<double> hip = List<double>.filled(4, 0), knee = List<double>.filled(4, 0);
+
+  /// Tail: lift (+ up and over) and wag amplitude and speed.
+  double tailLift = 0, wag = 0.4, wagSpeed = 9;
+
+  void addScaled(_Pose o, double w) {
+    y += o.y * w;
+    z += o.z * w;
+    pitch += o.pitch * w;
+    headPitch += o.headPitch * w;
+    headTurn += o.headTurn * w;
+    for (int i = 0; i < 4; i++) {
+      hip[i] += o.hip[i] * w;
+      knee[i] += o.knee[i] * w;
+    }
+    tailLift += o.tailLift * w;
+    wag += (o.wag - 0.4) * w;
+    wagSpeed += (o.wagSpeed - 9) * w;
+  }
+}
+
+enum _Move { stand, walk, run, sit, bow }
+
 class Luna extends Model {
   Luna(super.scene);
 
@@ -165,7 +222,7 @@ class Luna extends Model {
   String get name => 'Luna';
 
   @override
-  String get blurb => 'Goldendoodle · good girl · tap to wag';
+  String get blurb => 'Goldendoodle · good girl · walks, runs, jumps and talks';
 
   @override
   Vector3 get focus => Vector3(0, 0.38, 0.04);
@@ -182,28 +239,71 @@ class Luna extends Model {
   final Surface _furSurface = Surface(specular: 0.1, shininess: 12);
   final Surface _shiny = Surface(specular: 0.9, shininess: 100, reflectivity: 0.2);
 
-  late final Entity _head, _tail, _tongue;
-  double _clock = 0, _tilt = 0, _tiltFor = 0, _wag = 1;
-  bool _tongueOut = false;
+  // The body's middle: it pitches and bobs about here.
+  static final Vector3 _centre = Vector3(0, 0.37, 0);
+  static final List<Vector3> _hips = <Vector3>[
+    Vector3(0.085, _hipY, 0.15),
+    Vector3(-0.085, _hipY, 0.15),
+    Vector3(0.09, _hipY, -0.18),
+    Vector3(-0.09, _hipY, -0.18),
+  ];
+
+  late final Entity _body, _head, _tail, _jaw, _tongue;
+  final List<Entity> _upperLegs = <Entity>[], _lowerLegs = <Entity>[];
+
+  double _clock = 0;
+  _Move _move = _Move.stand;
+  final Map<_Move, double> _weights = <_Move, double>{for (final m in _Move.values) m: m == _Move.stand ? 1 : 0};
+
+  // One-shots and the mouth.
+  double _jump = -1, _tiltFor = 0, _tilt = 0, _barkFor = 0, _panting = 0, _pantFor = 0;
+  bool _pant = false, _talk = false;
+  double _jawOpen = 0, _tongueOut = 0;
 
   @override
   List<ModelAction> get actions => <ModelAction>[
-    (label: 'Tilt head', run: () => _tiltFor = 1.8),
-    (label: _tongueOut ? 'Tongue in' : 'Tongue out', run: () {
-      _tongueOut = !_tongueOut;
-      scene.setVisible(_tongue, _tongueOut);
+    (label: _move == _Move.walk ? 'Stop' : 'Walk', run: () => _go(_Move.walk)),
+    (label: _move == _Move.run ? 'Stop' : 'Run', run: () => _go(_Move.run)),
+    (label: 'Jump', run: () {
+      if (_jump < 0 && _move != _Move.sit && _move != _Move.bow) _jump = 0;
     }),
-    (label: _wag > 0.5 ? 'Calm down' : 'Wag', run: () => _wag = _wag > 0.5 ? 0.15 : 1),
+    (label: _move == _Move.sit ? 'Stand' : 'Sit', run: () => _go(_Move.sit)),
+    (label: _move == _Move.bow ? 'Stand' : 'Play bow', run: () => _go(_Move.bow)),
+    (label: _pant ? 'Stop panting' : 'Pant', run: () => _pant = !_pant),
+    (label: _talk ? 'Hush' : 'Talk', run: () => _talk = !_talk),
+    (label: 'Bark', run: () => _barkFor = 0.75),
+    (label: 'Tilt head', run: () => _tiltFor = 1.8),
   ];
+
+  /// Start [m], or back to standing if she is already doing it.
+  void _go(_Move m) => _move = _move == m ? _Move.stand : m;
 
   @override
   void build() {
     root = scene.group();
-    final body = sdfMesh(_body, Vector3(-0.25, -0.01, -0.43), Vector3(0.25, 0.73, 0.43), 0.007,
+    // The body pitches and bobs as a whole: the head, tail and legs ride
+    // on it.
+    _body = scene.group(parent: root, position: _centre);
+    final holder = scene.group(parent: _body, position: -_centre);
+    final body = sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
         color: (p) => _coatAt(p, _coat));
-    scene.add(body, parent: root, surface: _furSurface);
+    scene.add(body, parent: holder, surface: _furSurface);
 
-    _head = scene.group(parent: root, position: _headPivot);
+    // Legs: one upper and one lower mesh, shared by all four.
+    final upper = sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
+        color: (p) => _coatAt(p, _coat));
+    final lower = sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
+        color: (p) => _coatAt(p, _coat));
+    for (final hip in _hips) {
+      final u = scene.group(parent: _body, position: hip - _centre);
+      scene.add(upper, parent: u, surface: _furSurface);
+      final l = scene.group(parent: u, position: Vector3(0, -_upper, 0));
+      scene.add(lower, parent: l, surface: _furSurface);
+      _upperLegs.add(u);
+      _lowerLegs.add(l);
+    }
+
+    _head = scene.group(parent: _body, position: _headPivot - _centre);
     final head = sdfMesh(_headField, Vector3(-0.27, -0.17, -0.15), Vector3(0.27, 0.34, 0.32), 0.006, color: (p) {
       if (_ears(p) < 0.012) return _coatAt(p, _coatDark);
       if (_onMuzzle(p)) return _coatAt(p, _muzzle);
@@ -212,10 +312,11 @@ class Luna extends Model {
     scene.add(head, parent: _head, surface: _furSurface);
     _face();
 
-    _tail = scene.group(parent: root, position: _tailPivot);
+    _tail = scene.group(parent: _body, position: _tailPivot - _centre);
     final tail = sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
         color: (p) => _coatAt(p, _coat));
     scene.add(tail, parent: _tail, surface: _furSurface);
+    _pose(0);
   }
 
   void _face() {
@@ -239,25 +340,277 @@ class Luna extends Model {
       }
     }
     scene.add(f.build(), parent: _head, surface: _shiny);
-    final t = MeshBuilder()..color = _tonguePink;
-    final tip = _hitHead(Vector3(0, 0.03, 0.4), back);
-    t.withTransform(Matrix4.translationValues(tip.x, tip.y, tip.z)..scaleByVector3(Vector3(1, 0.4, 1)), () {
-      t.sphere(Vector3.zero(), 0.03, segments: 14, rings: 8);
+
+    // Inside the mouth, seen when the jaw drops: dark, under the muzzle.
+    final m = MeshBuilder()..color = rgb(0.25, 0.06, 0.07);
+    m.withTransform(Matrix4.translationValues(0, 0.03, 0.18)..scaleByVector3(Vector3(1, 0.45, 1)), () {
+      m.sphere(Vector3.zero(), 0.058, segments: 18, rings: 10);
     });
-    _tongue = scene.add(t.build(), parent: _head, surface: Surface(specular: 0.6, shininess: 60));
-    scene.setVisible(_tongue, false);
+    scene.add(m.build(), parent: _head, surface: Surface(specular: 0.3, shininess: 30));
+
+    // The lower jaw, hinged under the cheeks, with the tongue resting on
+    // it.
+    _jaw = scene.group(parent: _head, position: _jawHinge);
+    final jaw = sdfMesh(_jawField, Vector3(-0.09, -0.1, -0.03), Vector3(0.09, 0.03, 0.18), 0.005,
+        color: (p) => _coatAt(p + _jawHinge, _muzzle));
+    scene.add(jaw, parent: _jaw, surface: _furSurface);
+    _tongue = scene.group(parent: _jaw, position: Vector3(0, 0.0, 0.06));
+    final t = MeshBuilder()..color = _tonguePink;
+    // A long, flat tongue with a crease down the middle.
+    t.withTransform(Matrix4.translationValues(0, 0, 0.05)..scaleByVector3(Vector3(1, 0.3, 1.6)), () {
+      t.sphere(Vector3.zero(), 0.034, segments: 18, rings: 10);
+    });
+    t.box(Vector3(0, 0.011, 0.05), Vector3(0.003, 0.002, 0.08), color: rgb(0.75, 0.3, 0.35));
+    scene.add(t.build(), parent: _tongue, surface: Surface(specular: 0.7, shininess: 70));
+  }
+
+  // ---------------------------------------------------------------- poses
+
+  /// Standing: breathing, the odd glance round.
+  _Pose _stand(double t) => _Pose()
+    ..y = math.sin(t * 2.2) * 0.003
+    ..headTurn = 0.25 * math.sin(t * 0.37) * math.max(0, math.sin(t * 0.21))
+    ..headPitch = 0.04 * math.sin(t * 0.5)
+    ..wag = 0.4;
+
+  /// A trot: diagonal legs together, the body bobbing twice a stride.
+  _Pose _walk(double t) {
+    final p = _Pose();
+    final ph = t * 2 * math.pi * 1.7;
+    const offsets = <double>[0, math.pi, math.pi, 0]; // FL with BR, FR with BL
+    for (int i = 0; i < 4; i++) {
+      final s = ph + offsets[i];
+      p.hip[i] = -0.38 * math.sin(s);
+      // The knee folds while the leg swings forward, off the ground.
+      p.knee[i] = 0.75 * math.max(0, math.cos(s)) * (i < 2 ? 1 : 0.8);
+    }
+    p
+      ..y = 0.012 * math.cos(ph * 2)
+      ..pitch = 0.02 * math.sin(ph * 2)
+      ..headPitch = -0.05 + 0.04 * math.sin(ph * 2)
+      ..wag = 0.5
+      ..wagSpeed = 10;
+    return p;
+  }
+
+  /// A bounding run: front legs together, then back legs, the body rocking
+  /// and stretching.
+  _Pose _run(double t) {
+    final p = _Pose();
+    final ph = t * 2 * math.pi * 2.6;
+    for (int i = 0; i < 4; i++) {
+      final front = i < 2;
+      final s = ph + (front ? 0 : math.pi * 0.85) + (i.isOdd ? 0.25 : 0);
+      p.hip[i] = (front ? -0.75 : -0.7) * math.sin(s) + (front ? -0.1 : 0.1);
+      p.knee[i] = 1.2 * math.max(0, math.cos(s));
+    }
+    p
+      ..y = 0.035 + 0.04 * math.sin(ph)
+      ..pitch = 0.12 * math.sin(ph + 0.6)
+      ..headPitch = -0.15 + 0.08 * math.sin(ph + 1.2)
+      ..tailLift = -0.4
+      ..wag = 0.25
+      ..wagSpeed = 7;
+    return p;
+  }
+
+  /// Sitting: back legs folded under, chest up, front legs straight.
+  _Pose _sit(double t) {
+    final p = _Pose()
+      ..pitch = -0.55
+      ..y = -0.075
+      ..z = -0.03
+      ..headPitch = 0.22 + 0.03 * math.sin(t * 2.2)
+      ..tailLift = -0.7
+      ..wag = 0.55
+      ..wagSpeed = 7;
+    for (int i = 0; i < 2; i++) {
+      p.hip[i] = 0.5; // keep the front legs plumb as the body tips back
+      p.knee[i] = 0;
+    }
+    for (int i = 2; i < 4; i++) {
+      p.hip[i] = -0.75;
+      p.knee[i] = 1.85;
+    }
+    return p;
+  }
+
+  /// The play bow: front end down on the elbows, rump up, tail going.
+  _Pose _bow(double t) {
+    final p = _Pose()
+      ..pitch = 0.42
+      ..y = -0.06
+      ..headPitch = -0.55 + 0.05 * math.sin(t * 5)
+      ..tailLift = 0.3
+      ..wag = 0.8
+      ..wagSpeed = 15;
+    for (int i = 0; i < 2; i++) {
+      p.hip[i] = -1.25;
+      p.knee[i] = -0.2;
+    }
+    for (int i = 2; i < 4; i++) {
+      p.hip[i] = -0.42;
+      p.knee[i] = 0;
+    }
+    return p;
+  }
+
+  /// A jump, [t] seconds in: crouch, spring up with the front legs tucked
+  /// and the back legs kicked out, land and settle. Null when done.
+  _Pose? _jumpAt(double t) {
+    const crouch = 0.28, air = 0.62, land = 0.25;
+    if (t > crouch + air + land) return null;
+    final p = _Pose()..wag = 0.6;
+    if (t < crouch) {
+      final k = math.sin(t / crouch * math.pi / 2);
+      p
+        ..y = -0.07 * k
+        ..pitch = -0.08 * k
+        ..headPitch = 0.1 * k;
+      for (int i = 0; i < 4; i++) {
+        p.hip[i] = (i < 2 ? -0.45 : -0.6) * k;
+        p.knee[i] = (i < 2 ? 0.75 : 1.1) * k;
+      }
+    } else if (t < crouch + air) {
+      final s = (t - crouch) / air; // 0..1 through the air
+      p
+        ..y = 0.4 * 4 * s * (1 - s)
+        ..z = 0.05 * math.sin(s * math.pi)
+        ..pitch = -0.35 * math.cos(s * math.pi)
+        ..headPitch = -0.1 * math.cos(s * math.pi)
+        ..tailLift = -0.5;
+      final tuck = math.sin(s * math.pi);
+      for (int i = 0; i < 4; i++) {
+        if (i < 2) {
+          p.hip[i] = -0.8 * tuck + 0.35 * (1 - tuck) * (s > 0.5 ? -1 : 1);
+          p.knee[i] = 1.4 * tuck;
+        } else {
+          p.hip[i] = 0.75 * tuck + 0.3 * s;
+          p.knee[i] = -0.2 * tuck + 0.6 * s;
+        }
+      }
+    } else {
+      final s = (t - crouch - air) / land;
+      final k = math.sin(s * math.pi);
+      p
+        ..y = -0.06 * k
+        ..pitch = 0.1 * k
+        ..headPitch = 0.1 * k;
+      for (int i = 0; i < 4; i++) {
+        p.hip[i] = -0.4 * k;
+        p.knee[i] = 0.7 * k;
+      }
+    }
+    return p;
+  }
+
+  _Pose _poseFor(_Move m, double t) => switch (m) {
+        _Move.stand => _stand(t),
+        _Move.walk => _walk(t),
+        _Move.run => _run(t),
+        _Move.sit => _sit(t),
+        _Move.bow => _bow(t),
+      };
+
+  void _pose(double dt) {
+    final t = _clock;
+    // Cross-fade between moves over about a third of a second.
+    for (final m in _Move.values) {
+      final want = m == _move ? 1.0 : 0.0;
+      _weights[m] = _weights[m]! + (want - _weights[m]!) * math.min(1, dt * 4.5);
+    }
+    final pose = _Pose()..wag = 0.4;
+    var sum = 0.0;
+    for (final m in _Move.values) {
+      sum += _weights[m]!;
+    }
+    for (final m in _Move.values) {
+      final w = _weights[m]! / math.max(sum, 1e-6);
+      if (w > 1e-3) pose.addScaled(_poseFor(m, t), w);
+    }
+    // A jump plays over whatever she is doing.
+    if (_jump >= 0) {
+      final j = _jumpAt(_jump);
+      if (j == null) {
+        _jump = -1;
+        _pantFor = 4; // puffed after a jump
+      } else {
+        _blendInto(pose, j, math.min(1.0, _jump / 0.08));
+      }
+    }
+
+    scene.setPosition(_body, _centre + Vector3(0, pose.y, pose.z));
+    scene.setRotation(_body, Quaternion.axisAngle(Vector3(1, 0, 0), pose.pitch));
+    for (int i = 0; i < 4; i++) {
+      scene.setRotation(_upperLegs[i], Quaternion.axisAngle(Vector3(1, 0, 0), pose.hip[i]));
+      scene.setRotation(_lowerLegs[i], Quaternion.axisAngle(Vector3(1, 0, 0), pose.knee[i]));
+    }
+    // The head: tilt when asked, look about, bob while talking or barking.
+    if (_tiltFor > 0) _tiltFor -= dt;
+    _tilt += ((_tiltFor > 0 ? 0.32 : 0.0) - _tilt) * math.min(1, dt * 6);
+    final chatter = _talk ? 0.04 * math.sin(t * 7.3) : 0.0;
+    final bark = _barkFor > 0 ? -0.12 * math.max(0, math.sin(_barkFor * math.pi * 4)) : 0.0;
+    scene.setRotation(
+        _head,
+        Quaternion.axisAngle(Vector3(0, 1, 0), pose.headTurn) *
+            Quaternion.axisAngle(Vector3(0, 0, 1), _tilt) *
+            Quaternion.axisAngle(Vector3(1, 0, 0), pose.headPitch - pose.pitch * 0.6 + chatter + bark));
+    scene.setRotation(
+        _tail,
+        Quaternion.axisAngle(Vector3(0, 1, 0), math.sin(t * pose.wagSpeed) * pose.wag) *
+            Quaternion.axisAngle(Vector3(1, 0, 0), -0.15 + pose.tailLift));
+  }
+
+  void _blendInto(_Pose into, _Pose j, double w) {
+    into
+      ..y = into.y * (1 - w) + j.y * w
+      ..z = into.z * (1 - w) + j.z * w
+      ..pitch = into.pitch * (1 - w) + j.pitch * w
+      ..headPitch = into.headPitch * (1 - w) + j.headPitch * w
+      ..tailLift = into.tailLift * (1 - w) + j.tailLift * w
+      ..wag = into.wag * (1 - w) + j.wag * w;
+    for (int i = 0; i < 4; i++) {
+      into.hip[i] = into.hip[i] * (1 - w) + j.hip[i] * w;
+      into.knee[i] = into.knee[i] * (1 - w) + j.knee[i] * w;
+    }
+  }
+
+  // ---------------------------------------------------------------- mouth
+
+  void _mouth(double dt) {
+    final t = _clock;
+    if (_pantFor > 0) _pantFor -= dt;
+    // Panting when asked, while running, and for a while after a jump.
+    final panting = _pant || _move == _Move.run || _pantFor > 0;
+    _panting += ((panting ? 1.0 : 0.0) - _panting) * math.min(1, dt * 3);
+    var open = _panting * (0.26 + 0.07 * math.sin(t * 15));
+    if (_talk) {
+      // Chattering: syllables of different lengths and sizes.
+      final s = math.sin(t * 9.1) * math.sin(t * 3.7 + 1) + 0.3 * math.sin(t * 17.3);
+      open = math.max(open, 0.28 * math.max(0, s));
+    }
+    if (_barkFor > 0) {
+      // Two sharp barks.
+      _barkFor -= dt;
+      open = math.max(open, 0.45 * math.max(0, math.sin(_barkFor * math.pi * 4)));
+    }
+    _jawOpen += (open - _jawOpen) * math.min(1, dt * 18);
+    scene.setRotation(_jaw, Quaternion.axisAngle(Vector3(1, 0, 0), _jawOpen));
+    // The tongue lolls out over the lower lip while panting.
+    _tongueOut += (_panting - _tongueOut) * math.min(1, dt * 4);
+    final loll = _tongueOut;
+    scene.setPosition(_tongue, Vector3(0, 0.004 - 0.012 * loll, 0.06 + 0.045 * loll));
+    scene.setRotation(_tongue, Quaternion.axisAngle(Vector3(1, 0, 0), 0.5 * loll + 0.04 * math.sin(t * 15) * loll));
+    // Quick breaths: the chest heaves.
+    final heave = 1 + _panting * 0.02 * math.sin(t * 15);
+    scene.setScale(_body, Vector3(heave, heave, 1));
   }
 
   @override
   void tick(double dt) {
     _clock += dt;
-    // The tail wags; the head tilts when asked and bobs as she breathes.
-    scene.setRotation(_tail, Quaternion.axisAngle(Vector3(0, 1, 0), math.sin(_clock * 11) * 0.45 * _wag) *
-        Quaternion.axisAngle(Vector3(1, 0, 0), -0.15));
-    if (_tiltFor > 0) _tiltFor -= dt;
-    final want = _tiltFor > 0 ? 0.32 : 0.0;
-    _tilt += (want - _tilt) * math.min(1, dt * 6);
-    final bob = math.sin(_clock * 2.2) * 0.015;
-    scene.setRotation(_head, Quaternion.axisAngle(Vector3(0, 0, 1), _tilt) * Quaternion.axisAngle(Vector3(1, 0, 0), bob));
+    if (_jump >= 0) _jump += dt;
+    _pose(dt);
+    _mouth(dt);
   }
 }
