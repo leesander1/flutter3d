@@ -8,6 +8,8 @@ import 'carnival.dart';
 import 'escalade.dart';
 import 'fighter_jet.dart';
 import 'fire_truck.dart';
+import 'heavy_fighter.dart';
+import 'helicopter.dart';
 
 /// The models on show, as bench entries: a file-name id, a label for the
 /// picker, and how to make each in a scene.
@@ -17,4 +19,6 @@ final List<BenchEntry> kGarage = <BenchEntry>[
   (id: 'airplane', label: 'Airplane', make: Airplane.new),
   (id: 'fire_truck', label: 'Fire truck', make: FireTruck.new),
   (id: 'fighter_jet', label: 'Fighter jet', make: FighterJet.new),
+  (id: 'heavy_fighter', label: 'Heavy fighter', make: HeavyFighter.new),
+  (id: 'helicopter', label: 'Helicopter', make: Helicopter.new),
 ];

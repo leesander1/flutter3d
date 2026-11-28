@@ -9,6 +9,11 @@
 /// its motor and streaks off trailing smoke, then a fresh one is loaded)
 /// and light the afterburners.
 ///
+/// The model comes from the flutter3d showroom (demos/showroom), with hooks
+/// for flying it: the landing gear can be raised ([gearDown]), and the game
+/// flies its own missiles in the world, launched from [hardpointWorld] with
+/// [missileMesh], while [setLoaded] empties a rail and loads it again.
+///
 /// Units are metres. The origin is on the ground under the wing; +z is
 /// forward, +y up and +x the left wing.
 library;
@@ -48,7 +53,8 @@ class _Missile {
 }
 
 class FighterJet extends Vehicle {
-  FighterJet(super.scene);
+  /// With [gear] false the landing gear starts raised (in flight).
+  FighterJet(super.scene, {bool gear = true}) : _gearDown = gear;
 
   @override
   String get name => 'Fighter jet';
@@ -100,8 +106,15 @@ class FighterJet extends Vehicle {
     _wings(p);
     _tails(p);
     _engines(p);
-    _gear(p);
     addParts(p, _paint, trimBias: false);
+    // The gear in its own group, so it can be raised.
+    final g = Parts(_grey);
+    _gear(g);
+    _gearGroup = scene.group(parent: body);
+    scene.add(g.paint.build(), parent: _gearGroup, surface: _paint);
+    scene.add(g.chrome.build(), parent: _gearGroup, surface: Surface(specular: 0.9, shininess: 90, reflectivity: 0.5));
+    scene.add(g.plastic.build(), parent: _gearGroup, surface: Surface(specular: 0.15, shininess: 16));
+    gearDown = _gearDown;
     _weapons();
     _lights();
   }
@@ -356,7 +369,7 @@ class FighterJet extends Vehicle {
   /// A short-range missile, 2.9 m long, pointing along +z, centred on its
   /// middle: a seeker dome, canards near the nose, cruciform tail fins and
   /// a yellow warhead band.
-  Mesh _missileMesh() {
+  static Mesh missileMesh() {
     final b = MeshBuilder();
     const r = 0.064, half = 1.45;
     final white = rgb(0.86, 0.87, 0.86);
@@ -386,7 +399,7 @@ class FighterJet extends Vehicle {
   }
 
   void _weapons() {
-    final missile = _missileMesh();
+    final missile = missileMesh();
     final pylons = MeshBuilder()..color = _grey;
     final flameMesh = (MeshBuilder()
           ..cylinder(Vector3(0, 0, -0.35), 0.06, 0.7, axis: Vector3(0, 0, -1), radiusTop: 0.008, segments: 12, color: rgb(1, 0.6, 0.15, 0.85))
@@ -432,6 +445,32 @@ class FighterJet extends Vehicle {
       endColor: Vector4(0.62, 0.63, 0.66, 0),
     );
     scene.world.addComponent(smoke, _smoke);
+  }
+
+  // ------------------------------------------------------------ in flight
+
+  late final Entity _gearGroup;
+  bool _gearDown;
+
+  /// Whether the landing gear is down (shown).
+  bool get gearDown => _gearDown;
+  set gearDown(bool down) {
+    _gearDown = down;
+    _setShown(_gearGroup, down);
+  }
+
+  /// How many missile rails the jet has.
+  int get hardpointCount => _missiles.length;
+
+  /// Where missile [i] hangs, in world space (its position and how it is
+  /// turned), to launch a missile of the game's own from.
+  Matrix4 hardpointWorld(int i) => worldMatrixOf(scene.world, _missiles[i].entity);
+
+  /// Show how loaded rail [i] is: 0 empty (just fired), growing to 1 as a
+  /// fresh missile is loaded.
+  void setLoaded(int i, double fraction) {
+    final f = fraction.clamp(0.0, 1.0);
+    scene.setScale(_missiles[i].entity, Vector3.all(math.max(f, 0.0001)));
   }
 
   /// Fire the next loaded missile, if there is one.
