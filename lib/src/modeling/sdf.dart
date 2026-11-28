@@ -16,14 +16,20 @@ import 'package:vector_math/vector_math.dart';
 import '../mesh.dart';
 
 /// Distance to a sphere of radius [r] at [c].
-double sdSphere(Vector3 p, Vector3 c, double r) => (p - c).length - r;
+double sdSphere(Vector3 p, Vector3 c, double r) {
+  final x = p.x - c.x, y = p.y - c.y, z = p.z - c.z;
+  return math.sqrt(x * x + y * y + z * z) - r;
+}
 
 /// Approximate distance to an ellipsoid at [c] with radii [r] (exact on
 /// the surface, good enough nearby for blending and meshing).
 double sdEllipsoid(Vector3 p, Vector3 c, Vector3 r) {
-  final q = p - c;
-  final k0 = Vector3(q.x / r.x, q.y / r.y, q.z / r.z).length;
-  final k1 = Vector3(q.x / (r.x * r.x), q.y / (r.y * r.y), q.z / (r.z * r.z)).length;
+  // (Plain arithmetic: fields are sampled millions of times, and vector
+  // temporaries would dominate.)
+  final ax = (p.x - c.x) / r.x, ay = (p.y - c.y) / r.y, az = (p.z - c.z) / r.z;
+  final k0 = math.sqrt(ax * ax + ay * ay + az * az);
+  final bx = ax / r.x, by = ay / r.y, bz = az / r.z;
+  final k1 = math.sqrt(bx * bx + by * by + bz * bz);
   if (k1 < 1e-12) return -math.min(r.x, math.min(r.y, r.z));
   return k0 * (k0 - 1) / k1;
 }
@@ -31,10 +37,12 @@ double sdEllipsoid(Vector3 p, Vector3 c, Vector3 r) {
 /// Distance to a capsule: a segment [a]–[b] thickened to radius [ra] at
 /// [a] and [rb] at [b] (a rounded cone when they differ).
 double sdCapsule(Vector3 p, Vector3 a, Vector3 b, double ra, [double? rb]) {
-  final pa = p - a, ba = b - a;
-  final h = (pa.dot(ba) / ba.dot(ba)).clamp(0.0, 1.0);
+  final px = p.x - a.x, py = p.y - a.y, pz = p.z - a.z;
+  final bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z;
+  final h = ((px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz)).clamp(0.0, 1.0);
   final r = ra + ((rb ?? ra) - ra) * h;
-  return (pa - ba * h).length - r;
+  final dx = px - bx * h, dy = py - by * h, dz = pz - bz * h;
+  return math.sqrt(dx * dx + dy * dy + dz * dz) - r;
 }
 
 /// The union of two fields blended over [k] metres: where they meet, the
@@ -145,12 +153,11 @@ Mesh sdfMesh(
     final t = va / (va - vb);
     final pa = gridPoint(a), pb = gridPoint(b);
     final v = pa + (pb - pa) * t;
+    // The gradient from four samples on a tetrahedron round the point.
     final e = cell * 0.25;
-    final n = Vector3(
-      field(v + Vector3(e, 0, 0)) - field(v - Vector3(e, 0, 0)),
-      field(v + Vector3(0, e, 0)) - field(v - Vector3(0, e, 0)),
-      field(v + Vector3(0, 0, e)) - field(v - Vector3(0, 0, e)),
-    );
+    final f1 = field(Vector3(v.x + e, v.y - e, v.z - e)), f2 = field(Vector3(v.x - e, v.y - e, v.z + e));
+    final f3 = field(Vector3(v.x - e, v.y + e, v.z - e)), f4 = field(Vector3(v.x + e, v.y + e, v.z + e));
+    final n = Vector3(f1 - f2 - f3 + f4, -f1 - f2 + f3 + f4, -f1 + f2 - f3 + f4);
     if (n.length2 < 1e-20) n.setValues(0, 1, 0);
     n.normalize();
     final index = positions.length;
