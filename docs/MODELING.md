@@ -389,7 +389,8 @@ already: register its models in `demos/showroom/lib/src/garage.dart`):
   was.
 - **The debug menu** (the bug button) has:
   - *Wireframe*: every triangle, with the floor hidden (drawn by the
-    canvas device);
+    canvas device, whose live view sorts whole triangles rather than
+    using a depth buffer; the stills don't have that limit);
   - *Grid & axes*: a 1 m grid on the floor and arrows along x (red,
     left), y (green, up) and z (blue, forward), for checking size and
     direction;
@@ -415,11 +416,15 @@ Besides the bench:
 
 - **Preview stills:** `demos/showroom/tool/preview_test.dart` renders
   turnaround stills to `build/preview/` (`ONLY=<id>` for one vehicle).
-  They come from the **canvas** device, which sorts whole triangles
-  instead of using a depth buffer. Big flat panels can poke through
-  parts on top of them (diagonal slashes across doors) and overlapping
-  small parts can look garbled. Use the stills for shape and
-  proportion, not for those details.
+  They are drawn with a depth buffer on the CPU (`Scene3D.renderImage`),
+  so overlapping parts, windows on curved bodies and thin fins come out
+  the way the GPU draws them (including its pull for higher layers and
+  `depthBias`). The lighting is the canvas device's: per vertex, with a
+  flat projected shadow, no shadow maps or bloom. Trust the stills for
+  shape, proportion and what overlaps what; judge materials in the app.
+  Two surfaces within a few millimetres of each other can still look
+  fine in a still and flicker in the app (see section 5), so keep real
+  gaps.
 - **The real look is the GPU device:** run the app on an iOS simulator,
   macOS or Chrome. iOS and macOS apps need `FLTEnableFlutterGPU` set to
   `true` in their `Info.plist`, or the view silently falls back to the

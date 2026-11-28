@@ -15,10 +15,11 @@ import 'studio.dart';
 /// whose id is [only]) to `<dir>/<id>_<view>.png`, and return a line per
 /// model with its triangle count and size.
 ///
-/// Call it inside `tester.runAsync` in a `testWidgets` test. The stills
-/// come from the canvas device, which sorts triangles instead of using a
-/// depth buffer: use them for shape and proportion, and check details in
-/// the app on the GPU device.
+/// Call it inside `tester.runAsync` in a `testWidgets` test. The stills are
+/// drawn with a depth buffer on the CPU ([Scene3D.renderImage]), so
+/// overlapping details come out as on the GPU devices; the lighting is the
+/// canvas device's (per vertex, no shadow maps), so judge materials and
+/// shading in the app.
 Future<List<String>> renderPreviews(
   List<BenchEntry> models, {
   String dir = 'build/preview',
@@ -40,12 +41,7 @@ Future<List<String>> renderPreviews(
         ..pitch = pitch
         ..distance = distance ?? m.viewDistance
         ..update(scene.camera, 0);
-      final rec = ui.PictureRecorder();
-      final canvas = ui.Canvas(rec);
-      final rect = ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble());
-      paintStudioBackdrop(canvas, rect);
-      scene.render(canvas, rect);
-      final img = await rec.endRecording().toImage(width, height);
+      final img = await scene.renderImage(width, height, background: paintStudioBackdrop);
       final bytes = (await img.toByteData(format: ui.ImageByteFormat.png))!;
       File('${out.path}/${entry.id}_$name.png').writeAsBytesSync(bytes.buffer.asUint8List());
     }

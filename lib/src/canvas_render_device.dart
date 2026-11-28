@@ -150,6 +150,7 @@ class CanvasRenderDevice implements DrawTarget {
   // Per-command vertex scratch.
   Float32List _sx = Float32List(1024), _sy = Float32List(1024);
   Float32List _sd = Float32List(1024); // view depth
+  Float32List _sz = Float32List(1024); // depth-buffer depth, 0 (near) .. 1
   Float32List _wp = Float32List(1024 * 3); // world position
   Int32List _vc = Int32List(1024); // shaded ARGB
   Uint8List _ok = Uint8List(1024); // in front of the near plane
@@ -159,6 +160,8 @@ class CanvasRenderDevice implements DrawTarget {
   Float32List _tp = Float32List(6 * 2048); // screen xy * 3
   Int32List _tc = Int32List(3 * 2048);
   Float32List _td = Float32List(2048); // depth
+  Float32List _tz = Float32List(3 * 2048); // depth-buffer depth per corner
+  Float32List _tw = Float32List(3 * 2048); // 1 / w per corner
   Int32List _tl = Int32List(2048); // layer
   Uint32List _key = Uint32List(2048);
   Uint32List _ia = Uint32List(2048), _ib = Uint32List(2048);
@@ -257,6 +260,7 @@ class CanvasRenderDevice implements DrawTarget {
     _sx = Float32List(cap);
     _sy = Float32List(cap);
     _sd = Float32List(cap);
+    _sz = Float32List(cap);
     _wp = Float32List(cap * 3);
     _vc = Int32List(cap);
     _ok = Uint8List(cap);
@@ -269,6 +273,8 @@ class CanvasRenderDevice implements DrawTarget {
     _tp = Float32List(cap * 6)..setRange(0, _n * 6, _tp);
     _tc = Int32List(cap * 3)..setRange(0, _n * 3, _tc);
     _td = Float32List(cap)..setRange(0, _n, _td);
+    _tz = Float32List(cap * 3)..setRange(0, _n * 3, _tz);
+    _tw = Float32List(cap * 3)..setRange(0, _n * 3, _tw);
     _tl = Int32List(cap)..setRange(0, _n, _tl);
     _key = Uint32List(cap);
     _ia = Uint32List(cap);
@@ -327,6 +333,13 @@ class CanvasRenderDevice implements DrawTarget {
 
   /// Draw the queued commands into [viewport].
   void paint(ui.Canvas canvas, ui.Rect viewport) {
+    _gather(viewport);
+    _draw(canvas, viewport);
+  }
+
+  /// Transform, cull and light the queued commands into the frame's
+  /// triangle list (screen positions, colours, depths and layers).
+  void _gather(ui.Rect viewport) {
     _n = 0;
     _ns = 0;
     trianglesCulled = 0;
@@ -421,6 +434,8 @@ class CanvasRenderDevice implements DrawTarget {
         _sy[i] = vt + (0.5 - cy / cw * 0.5) * vh;
         final depth = ortho ? cz : cw;
         _sd[i] = depth;
+        // The depth a depth buffer keeps: the GPU devices' 0..1 range.
+        _sz[i] = ortho ? (cz + 1) * 0.5 : (cz / cw + 1) * 0.5;
 
         _need[i] = 0;
       }
@@ -447,6 +462,9 @@ class CanvasRenderDevice implements DrawTarget {
       final cull = !s.doubleSided;
       final layer = s.layer;
       final bias = s.depthBias;
+      // The GPU devices' pull toward the camera for higher layers and
+      // biased surfaces, in 0..1 depth units.
+      final pull = (layer * 2e-5 - bias * 1e-4).clamp(-2e-3, 2e-3);
       final casts = shadowY != null && s.castsShadow;
       final firstTri = _n;
       if (casts) _growShadow(_ns + nt);
@@ -513,6 +531,13 @@ class CanvasRenderDevice implements DrawTarget {
         _need[i1] = 1;
         _need[i2] = 1;
         _td[_n] = (order == null ? (_sd[i0] + _sd[i1] + _sd[i2]) / 3 : treeDepth) + bias;
+        final c = _n * 3;
+        _tz[c] = _sz[i0] - pull;
+        _tz[c + 1] = _sz[i1] - pull;
+        _tz[c + 2] = _sz[i2] - pull;
+        _tw[c] = ortho ? 1 : 1 / _sd[i0];
+        _tw[c + 1] = ortho ? 1 : 1 / _sd[i1];
+        _tw[c + 2] = ortho ? 1 : 1 / _sd[i2];
         _tl[_n] = layer;
         _n++;
       }
@@ -685,6 +710,10 @@ class CanvasRenderDevice implements DrawTarget {
     }
 
     trianglesDrawn = _n;
+  }
+
+  /// Sort the gathered triangles back to front and draw them.
+  void _draw(ui.Canvas canvas, ui.Rect viewport) {
     if (_n == 0) return;
     final split = _sort();
 
@@ -744,6 +773,209 @@ class CanvasRenderDevice implements DrawTarget {
       canvas.restore();
     }
     canvas.restore();
+  }
+
+  // ------------------------------------------------- depth-buffered frames
+
+  /// Draw the queued commands into a [width] x [height] image with a depth
+  /// buffer, the way the GPU devices do: every pixel shows the nearest
+  /// surface, so intersecting and overlapping parts (windows and stripes on
+  /// a curved body, thin fins, decals) come out right, where [paint]'s
+  /// back-to-front sort of whole triangles can get them wrong.
+  ///
+  /// The lighting is [paint]'s (per vertex); the depth test and the pull
+  /// of higher layers and biased surfaces match the GPU devices. Opaque
+  /// triangles go first; translucent ones (glass) after them, far to near,
+  /// tested against the depth but not writing it. [background] paints
+  /// behind (in [width] x [height] units), then layers below 0, then the
+  /// planar shadow, then the rest. It renders at [supersample] times the
+  /// size and scales down, to smooth the edges.
+  ///
+  /// It runs on the CPU and is too slow for every frame: it is for stills
+  /// (previews, icons, tests).
+  Future<ui.Image> renderImage(int width, int height,
+      {int supersample = 2, void Function(ui.Canvas canvas, ui.Rect rect)? background}) async {
+    final ss = math.max(1, supersample);
+    final w = width * ss, h = height * ss;
+    final big = ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble());
+    _gather(big);
+
+    // Which triangles go in which pass: below layer 0, then the rest; each
+    // opaque first, then translucent far to near.
+    final below = <int>[], belowGlass = <int>[], main = <int>[], mainGlass = <int>[];
+    for (int i = 0; i < _n; i++) {
+      final c = i * 3;
+      final glass = ((_tc[c] >>> 24) & 0xFF) < 255 || ((_tc[c + 1] >>> 24) & 0xFF) < 255 || ((_tc[c + 2] >>> 24) & 0xFF) < 255;
+      if (_tl[i] < 0) {
+        (glass ? belowGlass : below).add(i);
+      } else {
+        (glass ? mainGlass : main).add(i);
+      }
+    }
+    int farFirst(int a, int b) => _td[b].compareTo(_td[a]);
+    belowGlass.sort(farFirst);
+    mainGlass.sort(farFirst);
+
+    final depth = Float32List(w * h)..fillRange(0, w * h, double.infinity);
+    final under = Uint8List(w * h * 4), over = Uint8List(w * h * 4);
+    for (final i in below) {
+      _fill(i, under, depth, w, h, write: true);
+    }
+    for (final i in belowGlass) {
+      _fill(i, under, depth, w, h, write: false);
+    }
+    for (final i in main) {
+      _fill(i, over, depth, w, h, write: true);
+    }
+    for (final i in mainGlass) {
+      _fill(i, over, depth, w, h, write: false);
+    }
+    final underImage = below.isEmpty && belowGlass.isEmpty ? null : await _image(under, w, h);
+    final overImage = await _image(over, w, h);
+
+    // Put the frame together at the big size: background, below, shadow,
+    // the rest; with the post effects' grade over the scene.
+    final rec = ui.PictureRecorder();
+    final canvas = ui.Canvas(rec, big);
+    if (background != null) {
+      canvas.save();
+      canvas.scale(ss.toDouble());
+      background(canvas, ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+      canvas.restore();
+    }
+    final post = postEffects;
+    if (post != null) canvas.saveLayer(big, ui.Paint()..colorFilter = ui.ColorFilter.matrix(post.colorMatrix));
+    if (underImage != null) canvas.drawImage(underImage, ui.Offset.zero, ui.Paint());
+    if (_ns > 0) {
+      final a = (shadowOpacity.clamp(0.0, 1.0) * 255).round();
+      final layerPaint = ui.Paint()..color = ui.Color.fromARGB(a, 0, 0, 0);
+      if (shadowBlur > 0) {
+        layerPaint.imageFilter = ui.ImageFilter.blur(sigmaX: shadowBlur * ss, sigmaY: shadowBlur * ss);
+      }
+      canvas.saveLayer(big, layerPaint);
+      canvas.drawVertices(
+        ui.Vertices.raw(ui.VertexMode.triangles, Float32List.sublistView(_shadow, 0, _ns * 6)),
+        ui.BlendMode.src,
+        ui.Paint()..color = const ui.Color(0xFF000000),
+      );
+      canvas.restore();
+    }
+    canvas.drawImage(overImage, ui.Offset.zero, ui.Paint());
+    if (post != null) {
+      if (post.vignette > 0) {
+        final a = (post.vignette.clamp(0.0, 1.0) * 255).round();
+        canvas.drawRect(
+            big,
+            ui.Paint()
+              ..blendMode = ui.BlendMode.srcATop
+              ..shader = ui.Gradient.radial(big.center, big.longestSide * 0.62,
+                  <ui.Color>[const ui.Color(0x00000000), ui.Color.fromARGB(a, 0, 0, 0)], <double>[0.45, 1]));
+      }
+      canvas.restore();
+    }
+    final picture = rec.endRecording();
+    final full = await picture.toImage(w, h);
+    picture.dispose();
+    underImage?.dispose();
+    overImage.dispose();
+    if (ss == 1) return full;
+    // Scale down to the asked size.
+    final rec2 = ui.PictureRecorder();
+    ui.Canvas(rec2).drawImageRect(full, big, ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        ui.Paint()..filterQuality = ui.FilterQuality.medium);
+    final p2 = rec2.endRecording();
+    final out = await p2.toImage(width, height);
+    p2.dispose();
+    full.dispose();
+    return out;
+  }
+
+  /// Fill triangle [i] into [rgba] (straight alpha) against [depth]: each
+  /// pixel whose centre it covers and where it is nearer than what is
+  /// there. Opaque triangles [write] their depth; translucent ones blend
+  /// over and leave it.
+  void _fill(int i, Uint8List rgba, Float32List depth, int w, int h, {required bool write}) {
+    final o = i * 6, c = i * 3;
+    final x0 = _tp[o], y0 = _tp[o + 1], x1 = _tp[o + 2], y1 = _tp[o + 3], x2 = _tp[o + 4], y2 = _tp[o + 5];
+    final area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (area.abs() < 1e-12) return;
+    final minX = math.max(0, math.min(x0, math.min(x1, x2)).floor());
+    final maxX = math.min(w - 1, math.max(x0, math.max(x1, x2)).ceil());
+    final minY = math.max(0, math.min(y0, math.min(y1, y2)).floor());
+    final maxY = math.min(h - 1, math.max(y0, math.max(y1, y2)).ceil());
+    if (minX > maxX || minY > maxY) return;
+    final inv = 1 / area;
+    final z0 = _tz[c], z1 = _tz[c + 1], z2 = _tz[c + 2];
+    final q0 = _tw[c], q1 = _tw[c + 1], q2 = _tw[c + 2];
+    final c0 = _tc[c], c1 = _tc[c + 1], c2 = _tc[c + 2];
+    double ch(int v, int shift) => ((v >>> shift) & 0xFF).toDouble();
+    final a0 = ch(c0, 24), r0 = ch(c0, 16), g0 = ch(c0, 8), b0 = ch(c0, 0);
+    final a1 = ch(c1, 24), r1 = ch(c1, 16), g1 = ch(c1, 8), b1 = ch(c1, 0);
+    final a2 = ch(c2, 24), r2 = ch(c2, 16), g2 = ch(c2, 8), b2 = ch(c2, 0);
+    // Barycentric weights as edge functions of the pixel centre: each
+    // steps by a constant per pixel across and per row down.
+    final dw0x = (y1 - y2) * inv, dw0y = (x2 - x1) * inv;
+    final dw1x = (y2 - y0) * inv, dw1y = (x0 - x2) * inv;
+    final sx = minX + 0.5, sy = minY + 0.5;
+    var row0 = ((x1 - sx) * (y2 - sy) - (x2 - sx) * (y1 - sy)) * inv;
+    var row1 = ((x2 - sx) * (y0 - sy) - (x0 - sx) * (y2 - sy)) * inv;
+    const eps = -1e-7;
+    for (int py = minY; py <= maxY; py++) {
+      var e0 = row0, e1 = row1;
+      var idx = py * w + minX;
+      for (int px = minX; px <= maxX; px++, idx++, e0 += dw0x, e1 += dw1x) {
+        final e2 = 1 - e0 - e1;
+        if (e0 < eps || e1 < eps || e2 < eps) continue;
+        final z = e0 * z0 + e1 * z1 + e2 * z2;
+        if (z >= depth[idx]) continue;
+        // Perspective-correct colour: weight each corner by its 1 / w.
+        final p0 = e0 * q0, p1 = e1 * q1, p2 = e2 * q2;
+        final k = 1 / (p0 + p1 + p2);
+        final r = (p0 * r0 + p1 * r1 + p2 * r2) * k;
+        final g = (p0 * g0 + p1 * g1 + p2 * g2) * k;
+        final b = (p0 * b0 + p1 * b1 + p2 * b2) * k;
+        final a = (p0 * a0 + p1 * a1 + p2 * a2) * k;
+        final at = idx * 4;
+        if (write) {
+          depth[idx] = z;
+          rgba[at] = r.round();
+          rgba[at + 1] = g.round();
+          rgba[at + 2] = b.round();
+          rgba[at + 3] = a.round();
+        } else {
+          // Straight-alpha "over".
+          final sa = a / 255, da = rgba[at + 3] / 255;
+          final oa = sa + da * (1 - sa);
+          if (oa <= 0) continue;
+          final kd = da * (1 - sa);
+          rgba[at] = ((r * sa + rgba[at] * kd) / oa).round().clamp(0, 255);
+          rgba[at + 1] = ((g * sa + rgba[at + 1] * kd) / oa).round().clamp(0, 255);
+          rgba[at + 2] = ((b * sa + rgba[at + 2] * kd) / oa).round().clamp(0, 255);
+          rgba[at + 3] = (oa * 255).round().clamp(0, 255);
+        }
+      }
+      row0 += dw0y;
+      row1 += dw1y;
+    }
+  }
+
+  static Future<ui.Image> _image(Uint8List rgba, int w, int h) async {
+    // The buffers hold straight alpha; images want it premultiplied.
+    for (int o = 0; o < rgba.length; o += 4) {
+      final al = rgba[o + 3];
+      if (al == 255) continue;
+      rgba[o] = (rgba[o] * al + 127) ~/ 255;
+      rgba[o + 1] = (rgba[o + 1] * al + 127) ~/ 255;
+      rgba[o + 2] = (rgba[o + 2] * al + 127) ~/ 255;
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(rgba);
+    final descriptor = ui.ImageDescriptor.raw(buffer, width: w, height: h, pixelFormat: ui.PixelFormat.rgba8888);
+    final codec = await descriptor.instantiateCodec();
+    final frame = await codec.getNextFrame();
+    codec.dispose();
+    descriptor.dispose();
+    buffer.dispose();
+    return frame.image;
   }
 
   bool _shadowPoint(double x, double y, double z, double planeY, double lx,

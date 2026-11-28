@@ -12,6 +12,11 @@
   `subtreeOf` and `worldMatrixOf` walk the entity tree.
 - **Pinch to zoom** in `Scene3DView` (two fingers or a trackpad pinch); one
   finger still orbits.
+- **Depth-buffered stills:** `Scene3D.renderImage` (and
+  `CanvasRenderDevice.renderImage`) draws a frame on the CPU with a depth
+  buffer and the GPU devices' depth bias, so overlapping and intersecting
+  surfaces come out right where the canvas device's triangle sort can't.
+  `renderPreviews` uses it.
 - **Docs:** `docs/MODELING.md`, a guide to building models in code.
 
 ## 0.1.0

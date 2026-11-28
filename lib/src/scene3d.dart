@@ -261,6 +261,22 @@ class Scene3D {
     );
   }
 
+  /// Draw the scene into a [width] x [height] image with a depth buffer on
+  /// the CPU: every pixel shows the nearest surface, as on the GPU devices,
+  /// so details that [render]'s triangle sort can get wrong (windows and
+  /// stripes on a curved body, thin fins) come out right. For stills:
+  /// previews, icons and tests. [background] paints behind the scene; see
+  /// [CanvasRenderDevice.renderImage].
+  Future<ui.Image> renderImage(int width, int height,
+      {int supersample = 2, void Function(Canvas canvas, Rect rect)? background}) {
+    _drawnOnGpu = false;
+    skinning.deformOnCpu = true;
+    morph.blendOnCpu = true;
+    _resolve(width / height);
+    device.drawCommands(_recorder.commands);
+    return device.renderImage(width, height, supersample: supersample, background: background);
+  }
+
   void _resolve(double aspect) {
     device.viewProjection = camera.viewProjection(aspect);
     final p11 = 1 / math.tan(camera.fovDegrees * math.pi / 360);
