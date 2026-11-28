@@ -21,6 +21,7 @@ import 'package:flutter3d/modeling.dart';
 final Vector4 _coat = rgb(0.56, 0.34, 0.17);
 final Vector4 _coatDark = rgb(0.45, 0.26, 0.12);
 final Vector4 _muzzle = rgb(0.64, 0.42, 0.24);
+final Vector4 _innerEarTan = rgb(0.78, 0.56, 0.36);
 final Vector4 _black = rgb(0.03, 0.025, 0.025);
 final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
 
@@ -101,7 +102,34 @@ double _headShape(Vector3 p) {
   }
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.0, 0.17), Vector3(0.065, 0.04, 0.055)), 0.03);
   d = smoothUnion(d, sdCapsule(p, Vector3(0, -0.08, -0.02), Vector3(0, 0.05, 0.02), 0.09), 0.04);
+  // Brows: low tufts of fur over the eyes.
+  d = smoothUnion(d, _brows(p), 0.012);
   return d;
+}
+
+/// The brows over each eye: short, soft ridges sloping down a little to
+/// the outside, in the head's frame.
+double _brows(Vector3 p) {
+  var d = 1.0;
+  for (final s in <double>[1, -1]) {
+    final c = Vector3(s * 0.07, 0.19, 0.172);
+    d = math.min(d, sdEllipsoid(_turnZ(p, c, s * 0.22), c, Vector3(0.034, 0.012, 0.02)));
+  }
+  return d;
+}
+
+/// How much of a brow [p] is on, 0..1 (soft at the edges).
+double _onBrow(Vector3 p) => _ramp(0.012, 0.0, _brows(p));
+
+/// How much of an ear's inside [p] is on, 0..1, in the ear's hinge frame:
+/// the side facing the head, fading out toward its edges.
+double _innerEar(Vector3 p, double s) {
+  final c = Vector3(s * 0.028, -0.115, 0);
+  final q = _turnZ(p, c, -s * 0.22) - c;
+  // Across the flap (toward the head is -s), and how near its middle.
+  final inward = _ramp(0.004, -0.02, q.x * s);
+  final middle = _ramp(1.0, 0.6, math.sqrt((q.y / 0.14) * (q.y / 0.14) + (q.z / 0.085) * (q.z / 0.085)));
+  return inward * middle;
 }
 
 /// Where each ear hangs from the head (left, then right), in the head's
@@ -364,14 +392,23 @@ class Luna extends Model {
 
     _head = scene.group(parent: _body, position: _headPivot - _centre);
     final head = sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
-        color: (p) => _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField));
+        color: (p) {
+          final c = _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField);
+          // Darker brows.
+          final b = _onBrow(p);
+          return b > 0 ? c * (1 - 0.6 * b) + Vector4(0, 0, 0, 0.6 * b) : c;
+        });
     scene.add(head, parent: _head, surface: _furSurface);
     // The ears, each on its hinge, a shade darker.
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;
       final field = i == 0 ? _leftEar : _rightEar;
       final ear = sdfMesh(field, Vector3(s > 0 ? -0.08 : -0.13, -0.29, -0.11), Vector3(s > 0 ? 0.13 : 0.08, 0.07, 0.11), 0.006,
-          color: (p) => _coatAt(p, _coatDark, field));
+          color: (p) {
+            // A lighter, warm tan on the inside of the ear.
+            final k = _innerEar(p, s);
+            return _coatAt(p, k > 0 ? _coatDark + (_innerEarTan - _coatDark) * k : _coatDark, field);
+          });
       final g = scene.group(parent: _head, position: _earHinges[i]);
       scene.add(ear, parent: g, surface: _furSurface);
       _ears.add(g);
