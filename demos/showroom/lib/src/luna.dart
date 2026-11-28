@@ -99,28 +99,10 @@ double _headShape(Vector3 p) {
   for (final s in <double>[1, -1]) {
     d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.07, 0.05, 0.13), Vector3(0.07, 0.06, 0.07)), 0.04);
   }
+  d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.0, 0.17), Vector3(0.065, 0.04, 0.055)), 0.03);
   d = smoothUnion(d, sdCapsule(p, Vector3(0, -0.08, -0.02), Vector3(0, 0.05, 0.02), 0.09), 0.04);
-  // The lower half of the muzzle is the jaw, its own part: cut it away.
-  return math.max(d, -_mouthBox(p));
+  return d;
 }
-
-// The mouth: the lower half of the muzzle, below the mouth line, is the
-// jaw. Cut from the head and kept for the jaw, the two halves meet exactly
-// when the mouth is shut.
-const double _mouthLine = 0.04;
-final Vector3 _mouthCentre = Vector3(0, -0.02, 0.215), _mouthHalf = Vector3(0.072, 0.06, 0.105);
-
-/// Distance to a box centred on [c] with half-sizes [h], rounded by [r].
-double _sdBox(Vector3 p, Vector3 c, Vector3 h, double r) {
-  final qx = (p.x - c.x).abs() - h.x + r, qy = (p.y - c.y).abs() - h.y + r, qz = (p.z - c.z).abs() - h.z + r;
-  final ox = math.max(qx, 0.0), oy = math.max(qy, 0.0), oz = math.max(qz, 0.0);
-  return math.sqrt(ox * ox + oy * oy + oz * oz) + math.min(math.max(qx, math.max(qy, qz)), 0.0) - r;
-}
-
-double _mouthBox(Vector3 p) => _sdBox(p, _mouthCentre, _mouthHalf, 0.006);
-
-/// On the inside of the mouth (the cut faces), where there's no fur.
-bool _inMouth(Vector3 p) => _mouthBox(p).abs() < 0.007;
 
 /// Where each ear hangs from the head (left, then right), in the head's
 /// frame: the ears are their own flaps on these hinges, so they can flop.
@@ -155,7 +137,7 @@ double _headFur(Vector3 p) {
 
 double _headField(Vector3 p) {
   final d = _headShape(p);
-  return d.abs() > 0.03 || _inMouth(p) ? d : d - _headFur(p) * _fur(p);
+  return d.abs() > 0.03 ? d : d - _headFur(p) * _fur(p);
 }
 
 /// The tail: a tapering plume curling up, in the tail's frame.
@@ -190,21 +172,6 @@ double _lowerLeg(Vector3 p) {
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, -0.13, 0.028), Vector3(0.066, 0.04, 0.082)), 0.03);
   // Feathering: fluffier round the paw.
   return d.abs() > 0.03 ? d : d - (0.005 + 0.003 * _ramp(-0.03, -0.09, p.y)) * _fur(p);
-}
-
-/// The lower jaw, hinged at the back of the mouth: the muzzle's lower half
-/// with the chin's beard under it. In the hinge's frame.
-final Vector3 _jawHinge = Vector3(0, _mouthLine, 0.115);
-
-double _jawField(Vector3 p) {
-  final q = p + _jawHinge;
-  var d = sdEllipsoid(q, Vector3(0, 0.06, 0.195), Vector3(0.08, 0.064, 0.075));
-  for (final s in <double>[1, -1]) {
-    d = smoothUnion(d, sdEllipsoid(q, Vector3(s * 0.07, 0.05, 0.13), Vector3(0.07, 0.06, 0.07)), 0.04);
-  }
-  d = smoothUnion(d, sdEllipsoid(q, Vector3(0, 0.0, 0.18), Vector3(0.06, 0.035, 0.055)), 0.025);
-  d = math.max(d, _mouthBox(q));
-  return d.abs() > 0.03 || _inMouth(q) ? d : d - 0.005 * _fur(q);
 }
 
 /// The coat's colour at [p] on the surface of [field]: matte hair, not a
@@ -246,12 +213,6 @@ Vector3 _hitHead(Vector3 from, Vector3 dir) {
     p += dir * math.max(d * 0.8, 0.0008);
   }
   return p;
-}
-
-/// Inside the mouth: dark pink, deeper toward the throat.
-Vector4 _mouthColour(Vector3 p) {
-  final k = (0.55 + (p.z - 0.11) / 0.2 * 0.5).clamp(0.45, 1.0);
-  return Vector4(0.55 * k, 0.16 * k, 0.18 * k, 1);
 }
 
 /// Where Luna is in each joint: one frame of an animation. Poses blend
@@ -325,7 +286,7 @@ class Luna extends Model {
     Vector3(-0.09, _hipY, -0.18),
   ];
 
-  late final Entity _body, _head, _tail, _jaw, _tongue;
+  late final Entity _body, _head, _tail, _mouthOpen, _tongue;
   final List<Entity> _upperLegs = <Entity>[], _lowerLegs = <Entity>[];
 
   // The ears: their hinges, and each one's swing (out, back) and speed.
@@ -342,7 +303,11 @@ class Luna extends Model {
   // One-shots and the mouth.
   double _jump = -1, _tiltFor = 0, _tilt = 0, _barkFor = 0, _panting = 0, _pantFor = 0;
   bool _pant = false, _talk = false;
-  double _jawOpen = 0, _tongueOut = 0;
+  double _open = 0, _tongueOut = 0;
+
+  // Where the mouth is: the middle of the smile, on the muzzle; and the
+  // tongue's root, inside the open mouth (from the smile, fully open).
+  late final Vector3 _smile, _tongueRoot;
 
   @override
   List<ModelAction> get actions => <ModelAction>[
@@ -389,7 +354,7 @@ class Luna extends Model {
 
     _head = scene.group(parent: _body, position: _headPivot - _centre);
     final head = sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
-        color: (p) => _inMouth(p) ? _mouthColour(p) : _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField));
+        color: (p) => _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField));
     scene.add(head, parent: _head, surface: _furSurface);
     // The ears, each on its hinge, a shade darker.
     for (int i = 0; i < 2; i++) {
@@ -432,21 +397,45 @@ class Luna extends Model {
     }
     scene.add(f.build(), parent: _head, surface: _shiny);
 
-    // The lower jaw on its hinge; its top is the floor of the mouth.
-    _jaw = scene.group(parent: _head, position: _jawHinge);
-    final jaw = sdfMesh(_jawField, Vector3(-0.09, -0.135, -0.012), Vector3(0.09, 0.012, 0.215), 0.004, color: (p) {
-      final q = p + _jawHinge;
-      return _inMouth(q) ? _mouthColour(q) : _coatAt(q, _muzzle, (r) => _jawField(r - _jawHinge));
+    // The mouth, cartoon style as in the drawing: under the smile line a
+    // dark crescent that opens (it is drawn full open, lying on the muzzle,
+    // and squashed up to the smile to shut it), and a little pink tongue
+    // that hangs out of it.
+    _smile = _hitHead(Vector3(0, 0.05, 0.4), back);
+    _mouthOpen = scene.group(parent: _head, position: _smile);
+    final m = MeshBuilder()..color = rgb(0.32, 0.06, 0.08);
+    const w = 0.047, depth = 0.052, nu = 16, nv = 8;
+    Vector3 on(double u, double v) {
+      final x = u * w;
+      final top = 0.05 + 0.014 * (x / w) * (x / w);
+      final y = top - v * depth * math.pow(1 - (x / w) * (x / w), 0.6).toDouble();
+      final s = _hitHead(Vector3(x, y, 0.4), back);
+      return s + Vector3(0, 0, 0.0025) - _smile;
+    }
+    final grid = <List<Vector3>>[
+      for (int j = 0; j <= nv; j++) <Vector3>[for (int i = 0; i <= nu; i++) on(-1 + 2 * i / nu, j / nv)],
+    ];
+    for (int j = 0; j < nv; j++) {
+      for (int i = 0; i < nu; i++) {
+        // Counter-clockwise seen from the front (+z).
+        m.tri(grid[j][i], grid[j + 1][i], grid[j + 1][i + 1]);
+        m.tri(grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]);
+      }
+    }
+    scene.add(m.build(), parent: _mouthOpen, surface: Surface(specular: 0.25, shininess: 20, doubleSided: true));
+    // The tongue: a soft, flat, rounded tongue facing out, with a crease,
+    // its root on the muzzle inside the open mouth.
+    _tongueRoot = _hitHead(Vector3(0, 0.05 - depth * 0.55, 0.4), back) - _smile;
+    _tongue = scene.group(parent: _head, position: _smile);
+    final tg = MeshBuilder()..color = _tonguePink;
+    // Broad and flat, hanging from inside the mouth to a rounded tip.
+    tg.withTransform(Matrix4.translationValues(0, -0.016, 0.007)..scaleByVector3(Vector3(1.05, 1.5, 0.34)), () {
+      tg.sphere(Vector3.zero(), 0.022, segments: 24, rings: 16);
     });
-    scene.add(jaw, parent: _jaw, surface: _furSurface);
-    // The tongue lies on the floor of the mouth, its root at the back.
-    _tongue = scene.group(parent: _jaw, position: Vector3(0, 0.002, 0.02));
-    final t = MeshBuilder()..color = _tonguePink;
-    t.withTransform(Matrix4.translationValues(0, 0, 0.06)..scaleByVector3(Vector3(1, 0.28, 1.75)), () {
-      t.sphere(Vector3.zero(), 0.036, segments: 22, rings: 12);
-    });
-    t.box(Vector3(0, 0.0105, 0.07), Vector3(0.003, 0.002, 0.07), color: rgb(0.72, 0.28, 0.33));
-    scene.add(t.build(), parent: _tongue, surface: Surface(specular: 0.7, shininess: 70));
+    tg.box(Vector3(0, -0.012, 0.0147), Vector3(0.0016, 0.02, 0.0012), color: rgb(0.8, 0.36, 0.42));
+    scene.add(tg.build(), parent: _tongue, surface: Surface(specular: 0.2, shininess: 24));
+    scene.setScale(_mouthOpen, Vector3(1, 0.001, 1));
+    scene.setScale(_tongue, Vector3.all(0.001));
   }
 
   // ---------------------------------------------------------------- poses
@@ -668,7 +657,7 @@ class Luna extends Model {
     // Panting when asked, while running, and for a while after a jump.
     final panting = _pant || _move == _Move.run || _pantFor > 0;
     _panting += ((panting ? 1.0 : 0.0) - _panting) * math.min(1, dt * 3);
-    var open = _panting * (0.26 + 0.07 * math.sin(t * 15));
+    var open = _panting * (0.39 + 0.05 * math.sin(t * 15));
     if (_talk) {
       // Chattering: syllables of different lengths and sizes.
       final s = math.sin(t * 9.1) * math.sin(t * 3.7 + 1) + 0.3 * math.sin(t * 17.3);
@@ -679,13 +668,15 @@ class Luna extends Model {
       _barkFor -= dt;
       open = math.max(open, 0.45 * math.max(0, math.sin(_barkFor * math.pi * 4)));
     }
-    _jawOpen += (open - _jawOpen) * math.min(1, dt * 18);
-    scene.setRotation(_jaw, Quaternion.axisAngle(Vector3(1, 0, 0), _jawOpen));
-    // The tongue lolls out over the lower lip while panting.
+    _open += (open - _open) * math.min(1, dt * 18);
+    // The crescent opens down from the smile (0.45 is wide open).
+    final o = (_open / 0.45).clamp(0.0, 1.0);
+    scene.setScale(_mouthOpen, Vector3(1, math.max(o, 0.001), 1));
+    // The tongue hangs out while panting, bobbing with each breath.
     _tongueOut += (_panting - _tongueOut) * math.min(1, dt * 4);
     final loll = _tongueOut;
-    scene.setPosition(_tongue, Vector3(0, 0.002, 0.02 + 0.05 * loll));
-    scene.setRotation(_tongue, Quaternion.axisAngle(Vector3(1, 0, 0), 0.32 * loll + 0.05 * math.sin(t * 15) * loll));
+    scene.setScale(_tongue, Vector3.all(math.max(loll, 0.001)));
+    scene.setPosition(_tongue, _smile + _tongueRoot * o + Vector3(0, -0.004 * math.sin(t * 15) * loll, 0));
     // Quick breaths: the chest heaves.
     final heave = 1 + _panting * 0.02 * math.sin(t * 15);
     scene.setScale(_body, Vector3(heave, heave, 1));
