@@ -7,6 +7,7 @@
 /// examples (demos/showroom).
 library;
 
+export 'src/modeling/bands.dart';
 export 'src/modeling/loft.dart';
 export 'src/modeling/shapes.dart';
 export 'src/modeling/vehicle.dart';
