@@ -170,6 +170,7 @@ Import it next to `package:flutter3d/flutter3d.dart`. The sources are in
 | `stationsBetween(z0, z1, step, extra:)` | `loft.dart` | Loft stations, plus exact extra ones (a value listed twice makes a vertical wall). |
 | `decal(builder, outline, place)` | `loft.dart` | Lay a flat outline onto a curved surface: lamps, windows, intakes. |
 | `paintBands(mesh, field:, stops:, colors:, period:)` | `bands.dart` | Repaint a built mesh in bands of a scalar field, cutting triangles exactly on the band edges: camouflage, stripes and liveries with crisp, smooth edges. Build the painted skin in its own builder, then `scene.add(paintBands(b.build(), ...))`. |
+| `sdfMesh(field, min, max, cell, color:)` with `sdSphere`, `sdEllipsoid`, `sdCapsule`, `smoothUnion` | `sdf.dart` | Organic shapes (animals, characters, rocks) as one seamless surface: build a signed distance field from primitives blended like clay, nudge it for surface detail (fur, bumps), and mesh it finely with smooth normals. Overlapping separate meshes read as a balloon animal; use this instead. See `demos/showroom/lib/src/luna.dart`. |
 | `bandDecal(builder, lower, upper, place)` | `loft.dart` | A long thin strip on a surface: stripes, panel lines. |
 | `clipY`, `clipX`, `mirroredOutline`, `sided` | `loft.dart`, `vehicle.dart` | Cut and mirror outlines. |
 | `Hull`, `Greenhouse` | `vehicle.dart` | A car's lower body (with wheel arches) and cabin, with `onSide`/`onNose`/`onTail` to place decals. |
