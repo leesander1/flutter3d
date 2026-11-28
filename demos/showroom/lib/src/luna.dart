@@ -22,7 +22,7 @@ final Vector4 _coat = rgb(0.56, 0.34, 0.17);
 final Vector4 _coatDark = rgb(0.45, 0.26, 0.12);
 final Vector4 _muzzle = rgb(0.64, 0.42, 0.24);
 final Vector4 _black = rgb(0.03, 0.025, 0.025);
-final Vector4 _tonguePink = rgb(0.92, 0.45, 0.5);
+final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
 
 // Where the head and tail turn, in the dog's frame.
 final Vector3 _headPivot = Vector3(0, 0.55, 0.23);
@@ -204,6 +204,17 @@ Vector4 _coatAt(Vector3 p, Vector4 base, double Function(Vector3) field) {
   );
 }
 
+/// The head's outward normal at [p].
+Vector3 _headNormal(Vector3 p) {
+  const e = 0.002;
+  final n = Vector3(
+    _headField(Vector3(p.x + e, p.y, p.z)) - _headField(Vector3(p.x - e, p.y, p.z)),
+    _headField(Vector3(p.x, p.y + e, p.z)) - _headField(Vector3(p.x, p.y - e, p.z)),
+    _headField(Vector3(p.x, p.y, p.z + e)) - _headField(Vector3(p.x, p.y, p.z - e)),
+  );
+  return n.length2 > 1e-20 ? (n..normalize()) : Vector3(0, 0, 1);
+}
+
 /// Where a ray from [from] along [dir] first meets the head's surface.
 Vector3 _hitHead(Vector3 from, Vector3 dir) {
   var p = from.clone();
@@ -286,7 +297,7 @@ class Luna extends Model {
     Vector3(-0.09, _hipY, -0.18),
   ];
 
-  late final Entity _body, _head, _tail, _mouthOpen, _tongue;
+  late final Entity _body, _head, _tail, _mouthOpen;
   final List<Entity> _upperLegs = <Entity>[], _lowerLegs = <Entity>[];
 
   // The ears: their hinges, and each one's swing (out, back) and speed.
@@ -303,11 +314,10 @@ class Luna extends Model {
   // One-shots and the mouth.
   double _jump = -1, _tiltFor = 0, _tilt = 0, _barkFor = 0, _panting = 0, _pantFor = 0;
   bool _pant = false, _talk = false;
-  double _open = 0, _tongueOut = 0;
+  double _open = 0;
 
-  // Where the mouth is: the middle of the smile, on the muzzle; and the
-  // tongue's root, inside the open mouth (from the smile, fully open).
-  late final Vector3 _smile, _tongueRoot;
+  // Where the mouth is: the middle of the smile, on the muzzle.
+  late final Vector3 _smile;
 
   @override
   List<ModelAction> get actions => <ModelAction>[
@@ -404,13 +414,14 @@ class Luna extends Model {
     _smile = _hitHead(Vector3(0, 0.05, 0.4), back);
     _mouthOpen = scene.group(parent: _head, position: _smile);
     final m = MeshBuilder()..color = rgb(0.32, 0.06, 0.08);
-    const w = 0.047, depth = 0.052, nu = 16, nv = 8;
+    const w = 0.05, depth = 0.072, nu = 18, nv = 10;
     Vector3 on(double u, double v) {
       final x = u * w;
       final top = 0.05 + 0.014 * (x / w) * (x / w);
       final y = top - v * depth * math.pow(1 - (x / w) * (x / w), 0.6).toDouble();
       final s = _hitHead(Vector3(x, y, 0.4), back);
-      return s + Vector3(0, 0, 0.0025) - _smile;
+      // Lifted off the skin (clear of the fur) along its normal.
+      return s + _headNormal(s) * 0.004 - _smile;
     }
     final grid = <List<Vector3>>[
       for (int j = 0; j <= nv; j++) <Vector3>[for (int i = 0; i <= nu; i++) on(-1 + 2 * i / nu, j / nv)],
@@ -423,19 +434,41 @@ class Luna extends Model {
       }
     }
     scene.add(m.build(), parent: _mouthOpen, surface: Surface(specular: 0.25, shininess: 20, doubleSided: true));
-    // The tongue: a soft, flat, rounded tongue facing out, with a crease,
-    // its root on the muzzle inside the open mouth.
-    _tongueRoot = _hitHead(Vector3(0, 0.05 - depth * 0.55, 0.4), back) - _smile;
-    _tongue = scene.group(parent: _head, position: _smile);
-    final tg = MeshBuilder()..color = _tonguePink;
-    // Broad and flat, hanging from inside the mouth to a rounded tip.
-    tg.withTransform(Matrix4.translationValues(0, -0.016, 0.007)..scaleByVector3(Vector3(1.05, 1.5, 0.34)), () {
-      tg.sphere(Vector3.zero(), 0.022, segments: 24, rings: 16);
-    });
-    tg.box(Vector3(0, -0.012, 0.0147), Vector3(0.0016, 0.02, 0.0012), color: rgb(0.8, 0.36, 0.42));
-    scene.add(tg.build(), parent: _tongue, surface: Surface(specular: 0.2, shininess: 24));
+    // The tongue, as in the drawing: a pink half-moon lying in the bottom
+    // of the open mouth, curving with the muzzle and peeking just past the
+    // lower lip, with a soft crease down its middle. It opens and shuts
+    // with the mouth.
+    const tw = 0.033, tu = 16, tv = 10;
+    Vector3 tongueAt(double u, double v) {
+      final x = u * tw;
+      final round = math.sqrt(math.max(0.0, 1 - u * u));
+      final edge = depth * math.pow(1 - (x / w) * (x / w), 0.6).toDouble(); // the opening's depth here
+      final top = 0.05 - edge * 0.38;
+      final bottom = 0.05 - edge - 0.011 * round; // just past the lip
+      final y = top + (bottom - top) * v * (0.3 + 0.7 * round);
+      // Raised into a soft mound, highest along the middle.
+      final lift = 0.0055 + 0.008 * round * math.sin(math.pi * math.min(1.0, v * 1.05));
+      final s = _hitHead(Vector3(x, y, 0.4), back);
+      return s + _headNormal(s) * lift - _smile;
+    }
+
+    final tg = MeshBuilder();
+    final tGrid = <List<Vector3>>[
+      for (int j = 0; j <= tv; j++) <Vector3>[for (int i = 0; i <= tu; i++) tongueAt(-1 + 2 * i / tu, j / tv)],
+    ];
+    for (int j = 0; j < tv; j++) {
+      for (int i = 0; i < tu; i++) {
+        // Pink, a little deeper toward the back and along the crease.
+        final u = (-1 + 2 * (i + 0.5) / tu).abs();
+        final crease = u < 0.12 ? 0.85 : 1.0;
+        final shade = (0.86 + 0.14 * (j + 0.5) / tv) * crease;
+        final col = Vector4(_tonguePink.x * shade, _tonguePink.y * shade, _tonguePink.z * shade, 1);
+        tg.tri(tGrid[j][i], tGrid[j + 1][i], tGrid[j + 1][i + 1], color: col);
+        tg.tri(tGrid[j][i], tGrid[j + 1][i + 1], tGrid[j][i + 1], color: col);
+      }
+    }
+    scene.add(tg.build(), parent: _mouthOpen, surface: Surface(specular: 0.2, shininess: 24, doubleSided: true));
     scene.setScale(_mouthOpen, Vector3(1, 0.001, 1));
-    scene.setScale(_tongue, Vector3.all(0.001));
   }
 
   // ---------------------------------------------------------------- poses
@@ -672,11 +705,6 @@ class Luna extends Model {
     // The crescent opens down from the smile (0.45 is wide open).
     final o = (_open / 0.45).clamp(0.0, 1.0);
     scene.setScale(_mouthOpen, Vector3(1, math.max(o, 0.001), 1));
-    // The tongue hangs out while panting, bobbing with each breath.
-    _tongueOut += (_panting - _tongueOut) * math.min(1, dt * 4);
-    final loll = _tongueOut;
-    scene.setScale(_tongue, Vector3.all(math.max(loll, 0.001)));
-    scene.setPosition(_tongue, _smile + _tongueRoot * o + Vector3(0, -0.004 * math.sin(t * 15) * loll, 0));
     // Quick breaths: the chest heaves.
     final heave = 1 + _panting * 0.02 * math.sin(t * 15);
     scene.setScale(_body, Vector3(heave, heave, 1));
