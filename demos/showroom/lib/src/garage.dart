@@ -5,6 +5,7 @@ import 'package:flutter3d/bench.dart';
 
 import 'airplane.dart';
 import 'carnival.dart';
+import 'dump_truck.dart';
 import 'escalade.dart';
 import 'fighter_jet.dart';
 import 'fire_truck.dart';
@@ -18,6 +19,7 @@ final List<BenchEntry> kGarage = <BenchEntry>[
   (id: 'escalade', label: 'Escalade', make: Escalade.new),
   (id: 'airplane', label: 'Airplane', make: Airplane.new),
   (id: 'fire_truck', label: 'Fire truck', make: FireTruck.new),
+  (id: 'dump_truck', label: 'Dump truck', make: DumpTruck.new),
   (id: 'fighter_jet', label: 'Fighter jet', make: FighterJet.new),
   (id: 'heavy_fighter', label: 'Heavy fighter', make: HeavyFighter.new),
   (id: 'helicopter', label: 'Helicopter', make: Helicopter.new),
