@@ -109,30 +109,29 @@ Scene3D _scene() {
 void main() {
   testWidgets('render the icon', (tester) async {
     await tester.runAsync(() async {
-      final rec = ui.PictureRecorder();
-      final canvas = Canvas(rec);
-      const rect = Rect.fromLTWH(0, 0, _size, _size);
-      // Deep navy, with a glow behind the cube.
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: <Color>[Color(0xFF0B1230), Color(0xFF05060C)],
-          ).createShader(rect),
-      );
-      canvas.drawRect(
-        rect,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(0, -0.12),
-            radius: 0.62,
-            colors: <Color>[const Color(0xFF5B3DFF).withValues(alpha: 0.42), const Color(0x00000000)],
-          ).createShader(rect),
-      );
-      _scene().render(canvas, rect);
-      final img = await rec.endRecording().toImage(_size.toInt(), _size.toInt());
+      // Drawn with a depth buffer (Scene3D.renderImage), so overlapping
+      // parts come out as on the GPU; the background paints behind.
+      final img = await _scene().renderImage(_size.toInt(), _size.toInt(), background: (canvas, rect) {
+        // Deep navy, with a glow behind the cube.
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: <Color>[Color(0xFF0B1230), Color(0xFF05060C)],
+            ).createShader(rect),
+        );
+        canvas.drawRect(
+          rect,
+          Paint()
+            ..shader = RadialGradient(
+              center: const Alignment(0, -0.12),
+              radius: 0.62,
+              colors: <Color>[const Color(0xFF5B3DFF).withValues(alpha: 0.42), const Color(0x00000000)],
+            ).createShader(rect),
+        );
+      });
       final bytes = (await img.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory('build/icon')..createSync(recursive: true);
       File('${dir.path}/showroom_icon.png').writeAsBytesSync(bytes.buffer.asUint8List());
