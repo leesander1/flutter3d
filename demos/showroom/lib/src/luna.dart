@@ -22,6 +22,7 @@ final Vector4 _coat = rgb(0.56, 0.34, 0.17);
 final Vector4 _coatDark = rgb(0.45, 0.26, 0.12);
 final Vector4 _muzzle = rgb(0.64, 0.42, 0.24);
 final Vector4 _innerEarTan = rgb(0.78, 0.56, 0.36);
+final Vector4 _browColour = rgb(0.24, 0.13, 0.06);
 final Vector4 _black = rgb(0.03, 0.025, 0.025);
 final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
 
@@ -112,14 +113,14 @@ double _headShape(Vector3 p) {
 double _brows(Vector3 p) {
   var d = 1.0;
   for (final s in <double>[1, -1]) {
-    final c = Vector3(s * 0.07, 0.19, 0.172);
-    d = math.min(d, sdEllipsoid(_turnZ(p, c, s * 0.22), c, Vector3(0.034, 0.012, 0.02)));
+    final c = Vector3(s * 0.068, 0.188, 0.19);
+    d = math.min(d, sdEllipsoid(_turnZ(p, c, s * 0.22), c, Vector3(0.04, 0.014, 0.022)));
   }
   return d;
 }
 
 /// How much of a brow [p] is on, 0..1 (soft at the edges).
-double _onBrow(Vector3 p) => _ramp(0.012, 0.0, _brows(p));
+double _onBrow(Vector3 p) => _ramp(0.022, 0.008, _brows(p));
 
 /// How much of an ear's inside [p] is on, 0..1, in the ear's hinge frame:
 /// the side facing the head, fading out toward its edges.
@@ -396,7 +397,7 @@ class Luna extends Model {
           final c = _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField);
           // Darker brows.
           final b = _onBrow(p);
-          return b > 0 ? c * (1 - 0.6 * b) + Vector4(0, 0, 0, 0.6 * b) : c;
+          return b > 0 ? c + (_browColour - c) * b : c;
         });
     scene.add(head, parent: _head, surface: _furSurface);
     // The ears, each on its hinge, a shade darker.
