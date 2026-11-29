@@ -301,10 +301,14 @@ class FighterJet extends Vehicle {
     final rudder = <Vector2>[Vector2(-6.33, 0.15), Vector2(-6.33, 2.0), Vector2(-6.75, 1.98), Vector2(-6.95, 0.15)];
     for (final side in <double>[1, -1]) {
       final m = Matrix4.translationValues(side * 0.98, 2.4, 0)..rotateZ(-side * 0.35);
-      p.paint.withTransform(m, () => sideExtrude(p.paint, fin, 0.1, bevel: 0.015));
+      // The fin in three pieces laid edge to edge, the dark band between
+      // (a band laid over the fin would share its edges and flicker).
+      final dark = rgb(0.24, 0.26, 0.3);
+      p.paint.withTransform(m, () => sideExtrude(p.paint, clipY(fin, 1.8), 0.1, bevel: 0.015));
+      p.paint.withTransform(m, () => sideExtrude(p.paint, clipY(clipY(fin, 2.05), 1.8, above: true), 0.1, color: dark));
+      p.paint.withTransform(m, () => sideExtrude(p.paint, clipY(fin, 2.05, above: true), 0.1, bevel: 0.015));
       p.paint.withTransform(m, () => sideExtrude(p.paint, rudder, 0.07, bevel: 0.01));
-      final band = clipY(clipY(fin, 2.05), 1.8, above: true);
-      p.paintDecal.withTransform(m, () => sideExtrude(p.paintDecal, band, 0.108, color: rgb(0.24, 0.26, 0.3)));
+
     }
   }
 
