@@ -21,7 +21,7 @@ import 'package:flutter3d/modeling.dart';
 final Vector4 _coat = rgb(0.56, 0.34, 0.17);
 final Vector4 _coatDark = rgb(0.45, 0.26, 0.12);
 final Vector4 _muzzle = rgb(0.64, 0.42, 0.24);
-final Vector4 _innerEarTan = rgb(0.78, 0.56, 0.36);
+final Vector4 _innerEarTan = rgb(0.93, 0.74, 0.54);
 final Vector4 _browColour = rgb(0.24, 0.13, 0.06);
 final Vector4 _black = rgb(0.03, 0.025, 0.025);
 final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
@@ -128,8 +128,8 @@ double _innerEar(Vector3 p, double s) {
   final c = Vector3(s * 0.028, -0.115, 0);
   final q = _turnZ(p, c, -s * 0.22) - c;
   // Across the flap (toward the head is -s), and how near its middle.
-  final inward = _ramp(0.004, -0.02, q.x * s);
-  final middle = _ramp(1.0, 0.6, math.sqrt((q.y / 0.14) * (q.y / 0.14) + (q.z / 0.085) * (q.z / 0.085)));
+  final inward = _ramp(0.012, -0.012, q.x * s);
+  final middle = _ramp(1.05, 0.7, math.sqrt((q.y / 0.14) * (q.y / 0.14) + (q.z / 0.085) * (q.z / 0.085)));
   return inward * middle;
 }
 
