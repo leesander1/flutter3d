@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Replaced by `flutter build --base-href`. -->
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>flutter3d · 3D for Flutter, written in Dart</title>
+  <meta name="description" content="flutter3d is a 3D engine for Flutter written in Dart: scenes, lights, materials, physics, particles, glTF and multiplayer, drawn in your widget tree on the GPU.">
+  <meta name="theme-color" content="#070B16">
+  <meta property="og:title" content="flutter3d · 3D for Flutter, written in Dart">
+  <meta property="og:description" content="Scenes, lights, materials, physics, particles, glTF and multiplayer, drawn in your Flutter widget tree on the GPU.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/Icon-512.png">
+  <meta name="twitter:card" content="summary">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="flutter3d">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
+  <style>
+    html, body { margin: 0; height: 100%; background: #070B16; }
+    /* Shown until Flutter draws its first frame. */
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; transition: opacity .4s; }
+    #loading svg { width: 56px; height: 56px; animation: float 1.6s ease-in-out infinite; }
+    @keyframes float { 50% { transform: translateY(-8px); opacity: .7; } }
+  </style>
+</head>
+<body>
+  <div id="loading" aria-label="Loading">
+    <svg viewBox="-1 -1 2 2">
+      <polygon points="0,-1 0.866,-0.5 0,0 -0.866,-0.5" fill="#6FE3FF"/>
+      <polygon points="-0.866,-0.5 0,0 0,1 -0.866,0.5" fill="#2F8FB3"/>
+      <polygon points="0,0 0.866,-0.5 0.866,0.5 0,1" fill="#FF7AD9"/>
+    </svg>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('loading');
+      el.style.opacity = 0;
+      setTimeout(function () { el.remove(); }, 450);
+    });
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

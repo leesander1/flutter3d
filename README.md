@@ -370,6 +370,14 @@ deterministic, which rules out three things:
 
 ## Documentation
 
+- [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md): from an empty app to a
+  lit, animated scene.
+- [docs/RENDERING.md](docs/RENDERING.md): lights, surfaces, textures,
+  shadows, fog, post effects, instancing and particles.
+- [docs/ASSETS.md](docs/ASSETS.md): loading, animating and exporting glTF,
+  OBJ and textures.
+- [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md): lockstep and the authoritative
+  server.
 - [docs/STATUS.md](docs/STATUS.md): what is verified, the known gaps, and
   what's next.
 - [docs/MODELING.md](docs/MODELING.md): building 3D models in code (for
@@ -379,6 +387,8 @@ deterministic, which rules out three things:
   protocol.
 - [CHANGELOG.md](CHANGELOG.md).
 - The API docs are in the source. Run `dart doc` to build them.
+- The website (landing page, these docs, live examples) is in
+  [`site/`](site/README.md).
 
 ## Development
 

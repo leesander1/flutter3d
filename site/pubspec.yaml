@@ -1,0 +1,38 @@
+name: flutter3d_site
+description: The flutter3d website (landing page, docs and live examples), built with flutter3d itself.
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  flutter3d:
+    path: ..
+  # The showroom's models (fighter jet, airplane, fire engine, Luna...) star
+  # on the landing page.
+  showroom:
+    path: ../demos/showroom
+  material_ui: ^1.11.1
+  markdown: ^7.3.0
+  url_launcher: ^6.3.0
+  google_fonts: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Copied in by tool/sync.sh from the repo (docs/*.md, README.md,
+  # CHANGELOG.md, docs/media) and from lib/examples (their source, shown
+  # beside each live example). Generated: not committed.
+  assets:
+    - assets/docs/
+    - assets/media/
+    - assets/examples/

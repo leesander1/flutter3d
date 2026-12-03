@@ -5,6 +5,7 @@ analyzer:
     # its own folder (see .github/workflows/ci.yml).
     - demos/**
     - templates/**
+    - site/**
 include: package:flutter_lints/flutter.yaml
 
 linter:
