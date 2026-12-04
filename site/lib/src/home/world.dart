@@ -228,7 +228,7 @@ class HomeWorld {
 
   void _lightsSet() {
     _heli = Helicopter(scene)..build();
-    _heli.rotorRate = 32;
+    _heli.rotorRate = 12;
     final ball = (MeshBuilder()..sphere(Vector3.zero(), 0.7, segments: 28, rings: 18)).build();
     final looks = <(int, Surface)>[
       (0xE8EDF7, Surface(specular: 1, shininess: 120, reflectivity: 0.9)),

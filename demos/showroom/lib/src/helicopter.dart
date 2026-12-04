@@ -56,7 +56,7 @@ class Helicopter extends Vehicle {
 
   @override
   List<VehicleAction> get actions => <VehicleAction>[
-    (label: rotorRate > 10 ? 'Spin down' : 'Spin up', run: () => rotorRate = rotorRate > 10 ? 4 : 32),
+    (label: rotorRate > 8 ? 'Spin down' : 'Spin up', run: () => rotorRate = rotorRate > 8 ? 4 : 12),
   ];
 
   // ---------------------------------------------------------------- cabin
@@ -210,11 +210,9 @@ class Helicopter extends Vehicle {
   void _rotors() {
     // The main rotor: hub and four blades, in a group spun about the mast.
     _rotor = scene.group(parent: body, position: Vector3(0, _rotorY, _mastZ));
-    final hub = MeshBuilder()
-      ..cylinder(Vector3.zero(), 0.26, 0.16, segments: 18, color: rgb(0.35, 0.35, 0.37))
-      ..cylinder(Vector3(0, 0.14, 0), 0.12, 0.14, segments: 14, radiusTop: 0.06, color: rgb(0.35, 0.35, 0.37));
-    scene.add(hub.build(), parent: _rotor, surface: Surface(specular: 0.3, shininess: 30));
     final r = MeshBuilder()..color = _blade;
+    r.cylinder(Vector3.zero(), 0.26, 0.16, segments: 18, color: rgb(0.35, 0.35, 0.37));
+    r.cylinder(Vector3(0, 0.14, 0), 0.12, 0.14, segments: 14, radiusTop: 0.06, color: rgb(0.35, 0.35, 0.37));
     for (int k = 0; k < 4; k++) {
       r.withTransform(Matrix4.rotationY(k * math.pi / 2), () {
         // A slim blade with a white tip, slightly twisted down.
@@ -222,48 +220,16 @@ class Helicopter extends Vehicle {
         r.box(Vector3(0, 0, _rotorR - 0.15), Vector3(0.32, 0.042, 0.3), color: _white);
       });
     }
-    _mainBlades = _render(scene.add(r.build(), parent: _rotor, surface: Surface(specular: 0.3, shininess: 30, doubleSided: true)));
-    // What the eye sees of blades too fast to follow: a faint disc with a
-    // pale ring where the white tips sweep.
-    final disc = MeshBuilder()
-      ..cylinder(Vector3.zero(), _rotorR, 0.01, segments: 56, color: _blade)
-      ..torus(Vector3(0, 0.01, 0), _rotorR - 0.15, 0.06, segments: 56, sides: 4, color: _white);
-    _mainDisc = _render(scene.add(disc.build(), parent: _rotor, tint: Vector4(1, 1, 1, 0), surface: _discSurface));
+    scene.add(r.build(), parent: _rotor, surface: Surface(specular: 0.3, shininess: 30, doubleSided: true));
     // The tail rotor on the left of the fin, spun about x.
     _tailRotor = scene.group(parent: body, position: Vector3(0.2, 2.75, -7.62));
-    scene.add(
-        (MeshBuilder()..cylinder(Vector3.zero(), 0.09, 0.12, axis: Vector3(1, 0, 0), segments: 12, color: rgb(0.35, 0.35, 0.37)))
-            .build(),
-        parent: _tailRotor,
-        surface: Surface(specular: 0.3, shininess: 30));
     final t = MeshBuilder()..color = _blade;
+    t.cylinder(Vector3.zero(), 0.09, 0.12, axis: Vector3(1, 0, 0), segments: 12, color: rgb(0.35, 0.35, 0.37));
     for (final dir in <double>[1, -1]) {
       t.roundedBox(Vector3(0.02, dir * 0.47, 0), Vector3(0.03, 0.8, 0.16), 0.01, steps: 1);
       t.box(Vector3(0.02, dir * 0.83, 0), Vector3(0.032, 0.12, 0.16), color: _red);
     }
-    _tailBlades = _render(scene.add(t.build(), parent: _tailRotor, surface: Surface(specular: 0.3, shininess: 30, doubleSided: true)));
-    final tailDisc = MeshBuilder()
-      ..cylinder(Vector3(0.02, 0, 0), 0.89, 0.01, axis: Vector3(1, 0, 0), segments: 32, color: _blade)
-      ..torus(Vector3(0.03, 0, 0), 0.83, 0.035, axis: Vector3(1, 0, 0), segments: 32, sides: 4, color: _red);
-    _tailDisc = _render(scene.add(tailDisc.build(), parent: _tailRotor, tint: Vector4(1, 1, 1, 0), surface: _discSurface));
-  }
-
-  MeshRender _render(Entity e) => scene.world.componentOf<MeshRender>(e)!;
-
-  /// The blur discs: no highlight, no shadow, seen from either side.
-  final Surface _discSurface = Surface(specular: 0, doubleSided: true, castsShadow: false);
-
-  late final MeshRender _mainBlades, _mainDisc, _tailBlades, _tailDisc;
-
-  /// Blades that move more than a small part of the gap between them each
-  /// frame strobe (the wagon-wheel effect): past that, fade them out and
-  /// fade the blur disc in. [rate] is radians per second; [gap] the angle
-  /// between blades.
-  void _blur(MeshRender blades, MeshRender disc, double rate, double gap) {
-    final sweep = rate / 60 / gap; // of a gap per frame at 60 fps
-    final b = ((sweep - 0.06) / 0.14).clamp(0.0, 1.0);
-    (blades.tint ??= Vector4.all(1)).w = b >= 1 ? 0.12 : 1 - b * 0.88;
-    disc.tint!.w = b * 0.32;
+    scene.add(t.build(), parent: _tailRotor, surface: Surface(specular: 0.3, shininess: 30, doubleSided: true));
   }
 
   void _lights() {
@@ -283,11 +249,9 @@ class Helicopter extends Vehicle {
   void tick(double dt) {
     _clock += dt;
     _angle = (_angle + rotorRate * dt) % (2 * math.pi);
-    _tailAngle = (_tailAngle + rotorRate * 5.2 * dt) % (2 * math.pi);
+    _tailAngle = (_tailAngle + rotorRate * 2.5 * dt) % (2 * math.pi);
     scene.setRotation(_rotor, Quaternion.axisAngle(Vector3(0, 1, 0), _angle));
     scene.setRotation(_tailRotor, Quaternion.axisAngle(Vector3(1, 0, 0), _tailAngle));
-    _blur(_mainBlades, _mainDisc, rotorRate, math.pi / 2);
-    _blur(_tailBlades, _tailDisc, rotorRate * 5.2, math.pi);
     _beacon.emissive = (_clock % 1.0) < 0.15 ? 1.0 : 0.15;
   }
 }
