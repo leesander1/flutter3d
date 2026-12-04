@@ -205,6 +205,12 @@ class HomeWorld {
       _respawn(_bodies[_next]);
       _next = (_next + 1) % _bodies.length;
     }
+    // A ball that rolls away from the pile (towards the cars, which are not
+    // physics bodies and so can't stop it) drops back in from the top.
+    for (final b in _bodies) {
+      final dx = b.position.x - 88, dz = b.position.z;
+      if (dx * dx + dz * dz > 9 * 9 || b.position.y < -5) _respawn(b);
+    }
     const step = 1 / 30;
     _owed = math.min(_owed + dt, step * 4);
     while (_owed >= step) {
