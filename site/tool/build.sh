@@ -18,5 +18,8 @@ cd "$site"
 cd "$repo"
 "$flutter" pub get >/dev/null
 "$dart" doc --output "$site/build/web/api"
+# The API index is the README, whose images are relative (docs/media/...).
+mkdir -p "$site/build/web/api/docs"
+cp -R "$repo/docs/media" "$site/build/web/api/docs/"
 
 echo "built $site/build/web"
