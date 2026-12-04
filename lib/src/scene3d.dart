@@ -447,6 +447,14 @@ class _Scene3DViewState extends State<Scene3DView>
     } else if (!widget.animate && _ticker.isActive) {
       _ticker.stop();
     }
+    // A new scene or orbit keeps this view and its GPU device (the device
+    // caches by mesh and texture, so it can draw any scene): just put the
+    // new camera where its orbit says.
+    if (!identical(old.scene, widget.scene) || !identical(old.orbit, widget.orbit)) {
+      widget.orbit?.snap();
+      widget.orbit?.update(widget.scene.camera, 0);
+      if (!widget.animate) WidgetsBinding.instance.addPostFrameCallback((_) => _drawGpu());
+    }
     _frame.value++;
   }
 

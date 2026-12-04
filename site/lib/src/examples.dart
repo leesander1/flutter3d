@@ -92,13 +92,11 @@ class LiveView extends StatefulWidget {
 }
 
 class _LiveViewState extends State<LiveView> {
-  late Live _live = widget.example.make();
+  /// Examples already running, by id: switching back to one is instant and
+  /// finds it as it was left.
+  static final Map<String, Live> _running = <String, Live>{};
 
-  @override
-  void didUpdateWidget(LiveView old) {
-    super.didUpdateWidget(old);
-    if (old.example.id != widget.example.id) _live = widget.example.make();
-  }
+  Live get _live => _running[widget.example.id] ??= widget.example.make();
 
   @override
   Widget build(BuildContext context) {
@@ -116,9 +114,9 @@ class _LiveViewState extends State<LiveView> {
         ),
         child: Stack(children: <Widget>[
           Positioned.fill(
+            // One view for every example: it keeps its GPU device when the
+            // scene changes, which is what makes switching quick.
             child: f3d.Scene3DView(
-              // A new scene (the model viewer swaps studios) needs a new view.
-              key: ObjectKey(scene),
               scene: scene,
               orbit: _live.orbit(),
               onFrame: _live.tick,

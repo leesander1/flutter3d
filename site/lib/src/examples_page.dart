@@ -1,7 +1,7 @@
 /// The examples: pick one, and see it running beside its source.
 library;
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show SystemNavigator, rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'code_view.dart';
@@ -18,32 +18,48 @@ class ExamplesPage extends StatefulWidget {
 }
 
 class _ExamplesPageState extends State<ExamplesPage> {
-  String? _source;
+  /// Example sources already loaded, by file.
+  static final Map<String, String> _sources = <String, String>{};
+
+  late Example _ex = widget.example;
+  String? get _source => _sources[_ex.file];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(_ex);
   }
 
-  Future<void> _load() async {
+  Future<void> _load(Example ex) async {
+    if (_sources.containsKey(ex.file)) return;
     String text;
     try {
-      text = await rootBundle.loadString('assets/examples/${widget.example.file}');
+      text = await rootBundle.loadString('assets/examples/${ex.file}');
     } catch (_) {
       text = '// The source is missing from the build. Run tool/sync.sh.';
     }
-    if (mounted) setState(() => _source = text);
+    _sources[ex.file] = text;
+    if (mounted) setState(() {});
+  }
+
+  /// Switch examples in place: the same page and 3D view, so no new route
+  /// or GPU device. The address bar follows, so links and reloads still land
+  /// on the example shown.
+  void _select(Example e) {
+    if (e.id == _ex.id) return;
+    setState(() => _ex = e);
+    _load(e);
+    SystemNavigator.routeInformationUpdated(uri: Uri.parse('/examples/${e.id}'), replace: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final ex = widget.example;
+    final ex = _ex;
     final width = MediaQuery.sizeOf(context).width;
     final narrow = width < 980;
     final pad = narrow ? 20.0 : 40.0;
 
-    final live = LiveView(ex, key: ValueKey<String>(ex.id));
+    final live = LiveView(ex);
     final code = _source == null
         ? const SizedBox()
         : CodeView(_source!, expand: !narrow);
@@ -76,7 +92,7 @@ class _ExamplesPageState extends State<ExamplesPage> {
                               backgroundColor: Palette.panel,
                               side: BorderSide(color: e.id == ex.id ? Palette.accent : Palette.line),
                               shape: const StadiumBorder(),
-                              onSelected: (_) => Navigator.of(context).pushReplacementNamed('/examples/${e.id}'),
+                              onSelected: (_) => _select(e),
                             ),
                           ),
                       ]),
