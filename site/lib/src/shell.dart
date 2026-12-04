@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'games.dart';
 import 'theme.dart';
 
 const String kRepoUrl = 'https://github.com/leesander1/flutter3d';
@@ -168,6 +169,9 @@ class Footer extends StatelessWidget {
               ('API reference', '/api/index.html'),
               ('Status', '/docs/status'),
               ('Changelog', '/docs/changelog'),
+            ]),
+            col('Games', <(String, String)>[
+              for (final g in kGames) (g.title, g.url),
             ]),
             col('Project', <(String, String)>[
               ('GitHub', kRepoUrl),

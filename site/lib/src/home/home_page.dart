@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../code_view.dart';
 import '../examples.dart';
+import '../games.dart';
 import '../shell.dart';
 import '../theme.dart';
 import 'world.dart';
@@ -560,6 +561,21 @@ class _Below extends StatelessWidget {
                         );
                       },
                     ),
+                    const SizedBox(height: 110),
+                    Text('BUILT WITH FLUTTER3D', style: Type.kicker(Palette.accent)),
+                    const SizedBox(height: 14),
+                    Text('Four games, every model made in code.', style: Type.display(narrow ? 34 : 48)),
+                    const SizedBox(height: 14),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 680),
+                      child: Text(
+                        'Planes, jets, trucks and cars, all built with the mesh builder, running on the same engine as this '
+                        'page. Play them right here on the web, with a keyboard or touch.',
+                        style: Type.sans(size: 17, color: Palette.dim, height: 1.55),
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+                    const GamesGrid(),
                     const SizedBox(height: 110),
                     Text('YOUR FIRST SCENE', style: Type.kicker(Palette.pink)),
                     const SizedBox(height: 14),
