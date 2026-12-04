@@ -7,7 +7,8 @@ set -euo pipefail
 site="$(cd "$(dirname "$0")/.." && pwd)"
 repo="$(cd "$site/.." && pwd)"
 flutter="${FLUTTER:-flutter}"
-dart="${DART:-dart}"
+# Flutter's own dart by default: another one earlier on PATH may not match it.
+dart="${DART:-$(dirname "$(command -v "$flutter")")/dart}"
 
 "$site/tool/sync.sh"
 cd "$site"
