@@ -1,0 +1,14 @@
+// Cloudflare (Workers static assets, the current form of Pages): serves
+// build/web. Paths with no file of their own (/docs/physics) get
+// index.html, so the app's routes work as deep links; real files such as
+// /api/ are served first. Build with tool/build.sh, deploy with
+// tool/deploy.sh.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flutter3d",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./build/web",
+    "not_found_handling": "single-page-application"
+  }
+}

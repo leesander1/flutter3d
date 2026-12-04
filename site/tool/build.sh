@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the whole site into build/web: the Flutter app, the API reference
-# (dart doc) at /api/, and the host's rewrite rules.
+# (dart doc) at /api/. Deep links are handled by wrangler.jsonc.
 #
 #   tool/build.sh            # then serve build/web, or tool/deploy.sh
 set -euo pipefail
@@ -19,7 +19,4 @@ cd "$repo"
 "$flutter" pub get >/dev/null
 "$dart" doc --output "$site/build/web/api"
 
-# Every path without a file of its own is the app (/docs/physics and the
-# like). Cloudflare Pages serves real files first, so /api/ still works.
-printf '/* /index.html 200\n' > "$site/build/web/_redirects"
 echo "built $site/build/web"

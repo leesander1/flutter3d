@@ -3,3 +3,11 @@ build/
 assets/
 *.iml
 .flutter-plugins-dependencies
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.wrangler/

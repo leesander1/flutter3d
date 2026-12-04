@@ -37,18 +37,22 @@ flutter run -d chrome
 ## Build and deploy
 
 ```bash
-tool/build.sh                 # build/web: the app, /api/ and _redirects
-tool/deploy.sh                # publish build/web to Cloudflare Pages
+tool/build.sh                 # build/web: the app and /api/
+tool/deploy.sh                # publish build/web to Cloudflare
 ```
 
-`build.sh` writes a `_redirects` file that serves `index.html` for every path
-that has no file of its own, so deep links such as `/docs/physics` work.
-Cloudflare Pages serves real files first, so `/api/` is untouched.
+The site is live at https://flutter3d.leesander.workers.dev.
 
-`deploy.sh` runs `wrangler pages deploy` for the project `flutter3d` (pass
-another name as the first argument). Log in once with `npx wrangler login`,
-or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The first deploy
-creates the project. Add a custom domain in the Cloudflare dashboard.
+Cloudflare now hosts new Pages projects as Workers with static assets.
+`wrangler.jsonc` names the project (`flutter3d`) and serves `build/web`
+with single-page-app routing, so every path without a file of its own
+(`/docs/physics`) gets `index.html`, while real files such as `/api/` are
+served as they are. Add a custom domain in the Cloudflare dashboard, under
+Workers & Pages, flutter3d, Domains.
+
+`deploy.sh` runs `wrangler deploy`. Log in once with `npx wrangler login`,
+or set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. A new deploy can
+take a few seconds to reach every edge, so a fresh file may 404 briefly.
 
 Set `FLUTTER` or `DART` to use a particular SDK, for example
 `FLUTTER=~/flutter/bin/flutter tool/build.sh`.
