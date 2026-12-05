@@ -1,27 +1,8 @@
 # Changelog
 
-## Unreleased
-
-- **Modelling library** (`package:flutter3d_engine/modeling.dart`): lofts,
-  side-view extrusions, airfoil lifting surfaces, ellipsoid lofts, beams and
-  tubes between points, decals and strip decals on curved surfaces, the
-  `Vehicle` base class (wheels, lamps, a per-frame `tick`) and
-  `measureModel` (triangles, meshes, size). Moved from the showroom demo.
-- **glTF export**: `exportGlb` saves a scene, or part of one, as a `.glb`
-  file with its node tree, vertex colours and materials;
-  `subtreeOf` and `worldMatrixOf` walk the entity tree.
-- **Pinch to zoom** in `Scene3DView` (two fingers or a trackpad pinch); one
-  finger still orbits.
-- **Depth-buffered stills:** `Scene3D.renderImage` (and
-  `CanvasRenderDevice.renderImage`) draws a frame on the CPU with a depth
-  buffer and the GPU devices' depth bias, so overlapping and intersecting
-  surfaces come out right where the canvas device's triangle sort can't.
-  `renderPreviews` uses it.
-- **Docs:** `docs/MODELING.md`, a guide to building models in code.
-
 ## 0.1.0
 
-First release.
+First release, published as `flutter3d_engine`.
 
 - **Scene.** `Scene3D` and `Scene3DView` provide:
   - a camera, lights, meshes and parenting;
@@ -63,3 +44,20 @@ First release.
   - Two demos (`demos/`) and an example sandbox (`example/`).
   - An RTS game template (`templates/rts_game`, generated with
     `tool/rts_template.dart`).
+
+- **Modelling library** (`package:flutter3d_engine/modeling.dart`): lofts,
+  side-view extrusions, airfoil lifting surfaces, ellipsoid lofts, beams and
+  tubes between points, decals and strip decals on curved surfaces, the
+  `Vehicle` base class (wheels, lamps, a per-frame `tick`) and
+  `measureModel` (triangles, meshes, size). Moved from the showroom demo.
+- **glTF export**: `exportGlb` saves a scene, or part of one, as a `.glb`
+  file with its node tree, vertex colours and materials;
+  `subtreeOf` and `worldMatrixOf` walk the entity tree.
+- **Pinch to zoom** in `Scene3DView` (two fingers or a trackpad pinch); one
+  finger still orbits.
+- **Depth-buffered stills:** `Scene3D.renderImage` (and
+  `CanvasRenderDevice.renderImage`) draws a frame on the CPU with a depth
+  buffer and the GPU devices' depth bias, so overlapping and intersecting
+  surfaces come out right where the canvas device's triangle sort can't.
+  `renderPreviews` uses it.
+- **Docs:** `docs/MODELING.md`, a guide to building models in code.
