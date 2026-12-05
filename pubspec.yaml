@@ -6,7 +6,7 @@ version: 0.1.0
 homepage: https://flutter3d.leesander.workers.dev
 repository: https://github.com/leesander1/flutter3d
 issue_tracker: https://github.com/leesander1/flutter3d/issues
-topics: [3d, game-engine, graphics, physics, flutter-gpu]
+topics: [game-engine, graphics, rendering, physics, flutter-gpu]
 
 environment:
   sdk: ^3.13.0
