@@ -62,7 +62,7 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter3d:
+  flutter3d_engine:
     dependency: "direct main"
     description:
       path: "../.."

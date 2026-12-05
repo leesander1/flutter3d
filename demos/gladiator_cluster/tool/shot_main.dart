@@ -10,7 +10,7 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 import 'package:gladiator_cluster/main.dart';
 
 final GlobalKey _key = GlobalKey();

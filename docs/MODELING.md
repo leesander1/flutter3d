@@ -15,12 +15,12 @@ The worked examples are in `demos/showroom/lib/src/`:
 | `fire_truck.dart` | A fire engine: a boxy body from side-view outlines with wheel arches cut in, roll-up doors, a pump panel, ladders, dual rear wheels and flashing warning lights. |
 | `carnival.dart`, `escalade.dart` | Cars: a lofted lower body (`Hull`), a greenhouse, decals for lamps and trim, matched to reference photos. |
 The shared helpers they use are in the engine: `import
-'package:flutter3d/modeling.dart';` (section 3).
+'package:flutter3d_engine/modeling.dart';` (section 3).
 
 **One model system everywhere.** Every model is a `Model` (or a
 `Vehicle`, a `Model` with wheels and lamps) from the engine, and every
 app opens its own models on the engine's **model bench**
-(`package:flutter3d/bench.dart`, section 8) from a `lib/bench.dart`
+(`package:flutter3d_engine/bench.dart`, section 8) from a `lib/bench.dart`
 entry point. The bench builds the very classes the app uses, so a model
 that looks and behaves right on the bench does in the game:
 
@@ -39,7 +39,7 @@ A model is one or more `Mesh`es, each added to a `Scene3D` as an entity
 with a `Surface` (its material). `MeshBuilder` makes meshes from shapes.
 
 ```dart
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 final scene = Scene3D(
   camera: Camera(fovDegrees: 35, near: 0.2, far: 200),
@@ -63,7 +63,7 @@ onFrame: (dt) { ... })`.
 Wrap that code in a class so the bench and the game can both build it:
 
 ```dart
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 class Crate extends Model {
   Crate(super.scene);
@@ -156,9 +156,9 @@ Every call takes an optional `color:` (`Vector4`, rgba 0..1). Vertex
 colours times the `Surface` lighting give the final look; textures are
 optional.
 
-### The modelling library (`package:flutter3d/modeling.dart`)
+### The modelling library (`package:flutter3d_engine/modeling.dart`)
 
-Import it next to `package:flutter3d/flutter3d.dart`. The sources are in
+Import it next to `package:flutter3d_engine/flutter3d.dart`. The sources are in
 `lib/src/modeling/`.
 
 | Helper | File | Use it for |
@@ -182,7 +182,7 @@ Import it next to `package:flutter3d/flutter3d.dart`. The sources are in
 | `ellipsoidLoft(stations, halfWidth, halfHeight, centreY, pick)` | `shapes.dart` | Teardrop and pod shapes: wheel fairings, tanks, nacelles. |
 | `measureModel(scene, root)` | `inspect.dart` | Triangles, meshes and the real size (L × W × H) of a model. |
 
-And in the engine itself (`package:flutter3d/flutter3d.dart`):
+And in the engine itself (`package:flutter3d_engine/flutter3d.dart`):
 `exportGlb(scene, root:)` saves a model as a `.glb` file (section 11),
 `subtreeOf(world, root)` lists an entity and everything under it, and
 `worldMatrixOf(world, entity)` gives an entity's world transform.
@@ -374,7 +374,7 @@ when it covers 80 pixels.
 Every app has a `lib/bench.dart` listing its models:
 
 ```dart
-import 'package:flutter3d/bench.dart';
+import 'package:flutter3d_engine/bench.dart';
 
 final List<BenchEntry> kBenchModels = <BenchEntry>[
   (id: 'crate', label: 'Crate', make: Crate.new),     // id: file names for stills and exports
@@ -402,7 +402,7 @@ already: register its models in `demos/showroom/lib/src/garage.dart`):
 - **Actions** are buttons; the light switch calls `setLights`.
 
 Every app also keeps two tools and a test, all built on
-`package:flutter3d/bench_tools.dart`:
+`package:flutter3d_engine/bench_tools.dart`:
 
 - `tool/preview_test.dart` (`renderPreviews`): turnaround stills of every
   bench model to `build/preview` (`ONLY=<id>` for one);
@@ -487,12 +487,12 @@ Besides the bench:
 ## 11. Using a model elsewhere
 
 **In a game.** Use the same class the bench shows. A model only imports
-`package:flutter3d/...`, so it can move between apps by copying its
+`package:flutter3d_engine/...`, so it can move between apps by copying its
 file. Then:
 
 ```dart
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 final truck = FireTruck(scene)..build();
 scene.setPosition(truck.root, Vector3(4, 0, -10));       // place it

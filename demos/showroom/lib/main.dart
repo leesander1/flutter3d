@@ -7,7 +7,7 @@
 /// 1 m grid with axes, and the model's triangle count and size.
 library;
 
-import 'package:flutter3d/bench.dart';
+import 'package:flutter3d_engine/bench.dart';
 
 import 'src/garage.dart';
 

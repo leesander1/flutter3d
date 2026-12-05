@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// A two-bone arm along +y: root at the origin, elbow at y = 1, tip at y = 2.
 Skeleton arm() {

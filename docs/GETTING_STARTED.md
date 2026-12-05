@@ -20,17 +20,13 @@ finished code running.
 Add the package:
 
 ```bash
-flutter pub add flutter3d
+flutter pub add flutter3d_engine
 ```
 
-Until it is published on pub.dev, depend on it from git instead:
+Every example here imports the engine with:
 
-```yaml
-dependencies:
-  flutter3d:
-    git:
-      url: https://github.com/leesander1/flutter3d.git
-      ref: main
+```dart
+import 'package:flutter3d_engine/flutter3d.dart';
 ```
 
 ### Switch on Flutter GPU (iOS and macOS)
@@ -53,7 +49,7 @@ A scene needs a camera, at least one light, and something to look at. This is
 a complete app:
 
 ```dart
-import 'package:flutter3d/material.dart';
+import 'package:flutter3d_engine/material.dart';
 
 void main() {
   final scene = Scene3D(
@@ -97,12 +93,12 @@ Here is what each part does:
 
 ### Which import?
 
-- `package:flutter3d/material.dart` gives you Flutter's Material widgets and
+- `package:flutter3d_engine/material.dart` gives you Flutter's Material widgets and
   the engine in one import, without the clashes between Flutter's
   `Matrix4`, `Transform`, `Colors` and `Material` and the engine's.
-- `package:flutter3d/widgets.dart` gives you the widgets library and the
+- `package:flutter3d_engine/widgets.dart` gives you the widgets library and the
   engine.
-- `package:flutter3d/flutter3d.dart` gives you the engine alone. Import it
+- `package:flutter3d_engine/flutter3d.dart` gives you the engine alone. Import it
   with a prefix (`as f3d`) next to `package:flutter/material.dart`.
 
 ## Moving things

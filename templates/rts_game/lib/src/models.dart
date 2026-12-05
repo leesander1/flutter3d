@@ -13,10 +13,10 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart'
+import 'package:flutter3d_engine/flutter3d.dart'
     show BspFace, BspPart, BspModel, BspModelBuilder, clipPart;
 
-export 'package:flutter3d/flutter3d.dart'
+export 'package:flutter3d_engine/flutter3d.dart'
     show BspNode, buildBsp, clipPart, walkBackToFront;
 
 // The engine's names, under the short ones the game has always used.

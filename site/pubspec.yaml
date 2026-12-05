@@ -11,7 +11,7 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  flutter3d:
+  flutter3d_engine:
     path: ..
   # The showroom's models (fighter jet, airplane, fire engine, Luna...) star
   # on the landing page.

@@ -12,8 +12,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 const double _frontAxle = 3.0, _rearA = -2.1, _rearB = -3.45;
 const double _r = 0.52;

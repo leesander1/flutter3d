@@ -8,7 +8,7 @@
 /// * everything else (pure Dart tests) uses an in-memory stub
 ///   (`network_transport_stub.dart`) so tests can run without a socket server.
 ///
-/// This keeps `package:flutter3d/flutter3d.dart` compiling on every target
+/// This keeps `package:flutter3d_engine/flutter3d.dart` compiling on every target
 /// while still wiring real WebSockets on native and web builds.
 library;
 

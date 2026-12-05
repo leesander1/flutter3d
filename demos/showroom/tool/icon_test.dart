@@ -12,8 +12,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart' hide Matrix4, Transform;
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const double _size = 1024;

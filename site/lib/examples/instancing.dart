@@ -2,7 +2,7 @@
 // transform and tint, rewritten every frame to make a ripple.
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 class Instancing {
   Instancing() {

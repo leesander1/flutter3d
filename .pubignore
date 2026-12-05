@@ -1,0 +1,18 @@
+# What `dart pub publish` leaves out. When this file exists pub ignores
+# .gitignore here, so the build and IDE entries are repeated.
+build/
+.dart_tool/
+.pub/
+.coverage/
+coverage/
+flutter_*.log
+.idea/
+*.iml
+.DS_Store
+.claude/
+polis/
+
+# Not part of the package: the demo apps, the website and agent notes.
+demos/
+site/
+AGENTS.md

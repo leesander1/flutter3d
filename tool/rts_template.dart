@@ -164,13 +164,13 @@ void _create(List<String> args) {
   final engineRef = engine ?? _engineRoot.absolute.path;
   final isGit = engineRef.contains('://') || engineRef.startsWith('git@');
   final dependency = isGit
-      ? '  flutter3d:\n    git:\n      url: $engineRef'
-      : '  flutter3d:\n    path: ${Directory(engineRef).absolute.path}';
+      ? '  flutter3d_engine:\n    git:\n      url: $engineRef'
+      : '  flutter3d_engine:\n    path: ${Directory(engineRef).absolute.path}';
 
   String rewrite(String rel, String s) {
     if (rel == 'pubspec.yaml') {
       s = s.replaceFirst(
-          RegExp(r'  flutter3d:\n    path: [^\n]+'), dependency);
+          RegExp(r'  flutter3d_engine:\n    path: [^\n]+'), dependency);
     }
     s = s
         .replaceAll(kTemplateName, name!)
@@ -283,8 +283,8 @@ void _sync(List<String> args) {
                   '  A real-time strategy game on the flutter3d engine: deterministic\n'
                   '  lockstep simulation, AI skirmish and live PvP. Web + native.\n')
           .replaceFirst(RegExp(r'version: [^\n]+'), 'version: 0.1.0+1')
-          .replaceFirst(RegExp(r'  flutter3d:\n    path: [^\n]+'),
-              '  flutter3d:\n    path: ../..');
+          .replaceFirst(RegExp(r'  flutter3d_engine:\n    path: [^\n]+'),
+              '  flutter3d_engine:\n    path: ../..');
     }
     return s;
   }

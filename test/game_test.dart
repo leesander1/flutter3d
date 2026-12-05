@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// Builds a minimal authored asset library with a cube mesh so buildings
 /// render deterministically.

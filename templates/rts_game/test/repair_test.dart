@@ -2,7 +2,7 @@
 /// regenerate HP toward their max, so siege damage doesn't weaken a perimeter.
 library;
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 
 import 'package:rts_game/src/content.dart';
 import 'package:rts_game/src/sim.dart';

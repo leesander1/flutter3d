@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// A [LockstepSimulation] that applies a PLACE_BUILDING command by moving a
 /// tracked entity +1 along X, so predicted vs. authoritative effects are

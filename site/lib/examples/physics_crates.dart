@@ -2,7 +2,7 @@
 // physics runs at a fixed 20 ticks a second, however fast frames arrive.
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 class PhysicsCrates {
   PhysicsCrates() {

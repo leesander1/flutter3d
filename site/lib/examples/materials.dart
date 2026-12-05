@@ -2,7 +2,7 @@
 // and a spot light, with a normal-mapped floor.
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 class Materials {
   Materials() {

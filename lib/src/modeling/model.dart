@@ -1,5 +1,5 @@
 /// The base for anything built in code that an app places in a scene: a
-/// vehicle, a character, a prop. The model bench (`package:flutter3d/
+/// vehicle, a character, a prop. The model bench (`package:flutter3d_engine/
 /// bench.dart`) shows any [Model], and games use the same classes, so a
 /// model checked on the bench behaves the same in the game.
 library;

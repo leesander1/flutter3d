@@ -1,7 +1,7 @@
 /// The vehicles on show, in the order the showroom lists them.
 library;
 
-import 'package:flutter3d/bench.dart';
+import 'package:flutter3d_engine/bench.dart';
 
 import 'airplane.dart';
 import 'carnival.dart';

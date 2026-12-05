@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:rts_game/src/lobby.dart';

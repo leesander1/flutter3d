@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flutter3d:
+  flutter3d_engine:
     path: ../..
   material_ui: ^1.11.1
 

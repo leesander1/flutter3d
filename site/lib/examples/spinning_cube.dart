@@ -1,5 +1,5 @@
 // The smallest flutter3d scene: a camera, a light and a spinning cube.
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 class SpinningCube {
   SpinningCube() {

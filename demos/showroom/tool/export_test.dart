@@ -8,7 +8,7 @@
 // one. The files open in Blender, three.js, Unity, Godot or any glTF viewer.
 import 'dart:io';
 
-import 'package:flutter3d/bench_tools.dart';
+import 'package:flutter3d_engine/bench_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:showroom/src/garage.dart';
 

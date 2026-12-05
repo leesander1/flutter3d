@@ -12,7 +12,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 
 import 'lobby.dart';
 import 'simulation.dart';

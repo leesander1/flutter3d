@@ -1,7 +1,7 @@
 // Models built in code: vehicles from the Showroom demo, each a Model class
 // made of MeshBuilder shapes, with its own animation and actions. No asset
 // files are loaded.
-import 'package:flutter3d/bench.dart';
+import 'package:flutter3d_engine/bench.dart';
 // ignore: implementation_imports
 import 'package:showroom/src/garage.dart';
 

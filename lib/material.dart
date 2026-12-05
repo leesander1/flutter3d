@@ -6,7 +6,7 @@
 /// `Transform` widget against the engine's `Transform` component. This
 /// library gives you both packages with the engine's meaning for each:
 ///
-///     import 'package:flutter3d/material.dart';
+///     import 'package:flutter3d_engine/material.dart';
 ///
 /// Need Flutter's `Transform` widget or 64-bit `Matrix4` as well? Import
 /// them under a prefix: `import 'package:flutter/widgets.dart' as fw;` and

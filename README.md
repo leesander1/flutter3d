@@ -12,6 +12,10 @@ following parts:
 
 No game assets are needed: every model in the demos below is built in code.
 
+On pub.dev it is [`flutter3d_engine`](https://pub.dev/packages/flutter3d_engine)
+(`flutter pub add flutter3d_engine`). The website, with live examples and the
+guides, is <https://flutter3d.leesander.workers.dev>.
+
 > **Status: 0.1.0, early release.** The API may still change between minor
 > versions. See [docs/STATUS.md](docs/STATUS.md) for what is verified, on
 > which platforms, and the known gaps.
@@ -63,14 +67,14 @@ No game assets are needed: every model in the demos below is built in code.
   - skins, joint and node animations, and morph targets;
   - sparse accessors, cameras, and meshopt compression;
   - external files through a `resolve` callback.
-- The modelling library (`package:flutter3d/modeling.dart`):
+- The modelling library (`package:flutter3d_engine/modeling.dart`):
   - a `Model` base class for anything built in code, and `Vehicle` with
     wheels, suspension and lamps;
   - lofted bodies, side-view extrusions, airfoil wings, decals on curved
     surfaces, and beams and tubes between points;
   - actions (buttons a model offers, such as "Fire missile") and a
     per-frame `tick`.
-- The model bench (`package:flutter3d/bench.dart`): a turntable studio for
+- The model bench (`package:flutter3d_engine/bench.dart`): a turntable studio for
   any app's models, with hot-reload rebuilds, a wireframe, a 1 m grid and
   axes, triangle and size stats, and the renderer in use.
 - glTF export (`exportGlb`), so models built in code open in Blender,
@@ -195,18 +199,20 @@ headless Chrome with WebGPU.
 
 ### Install
 
-flutter3d isn't on pub.dev yet. Depend on it from git:
+The package is `flutter3d_engine` on pub.dev:
 
-```yaml
-dependencies:
-  flutter3d:
-    git:
-      url: https://github.com/leesander1/flutter3d.git
-      ref: main
+```bash
+flutter pub add flutter3d_engine
+```
+
+Then import it:
+
+```dart
+import 'package:flutter3d_engine/flutter3d.dart';
 ```
 
 To work on the engine alongside your game, use a path dependency instead
-(`path: ../flutter3d`).
+(`flutter3d_engine: {path: ../flutter3d}`).
 
 ### Switch on Flutter GPU (iOS and macOS)
 
@@ -225,7 +231,7 @@ WebGPU is used where the browser has it.
 ### A spinning cube
 
 ```dart
-import 'package:flutter3d/material.dart';
+import 'package:flutter3d_engine/material.dart';
 
 void main() => runApp(const MaterialApp(home: CubePage()));
 
@@ -264,15 +270,15 @@ class _CubePageState extends State<CubePage> {
 }
 ```
 
-`package:flutter3d/material.dart` gives you the Material widgets and the
+`package:flutter3d_engine/material.dart` gives you the Material widgets and the
 engine in one import, without the name clashes between Flutter's and the
-engine's `Matrix4` and `Transform`. Use `package:flutter3d/widgets.dart` for
-the widgets library only, or `package:flutter3d/flutter3d.dart` for the
+engine's `Matrix4` and `Transform`. Use `package:flutter3d_engine/widgets.dart` for
+the widgets library only, or `package:flutter3d_engine/flutter3d.dart` for the
 engine alone.
 
 ## Guide
 
-The snippets below assume `import 'package:flutter3d/flutter3d.dart';`.
+The snippets below assume `import 'package:flutter3d_engine/flutter3d.dart';`.
 
 ### Models in code
 
@@ -284,7 +290,7 @@ b.sphere(Vector3(0, 2.3, 0), 0.4, color: Vector4(0.2, 0.5, 0.9, 1));
 final mesh = b.build();
 ```
 
-Whole models are `Model` classes (`package:flutter3d/modeling.dart`) that
+Whole models are `Model` classes (`package:flutter3d_engine/modeling.dart`) that
 an app opens on the model bench and uses in its game; see
 [docs/MODELING.md](docs/MODELING.md) for the toolbox, the workflow and the
 pitfalls, and `demos/showroom` for worked examples.

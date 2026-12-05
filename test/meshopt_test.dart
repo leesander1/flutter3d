@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/src/meshopt.dart';
+import 'package:flutter3d_engine/src/meshopt.dart';
 
 /// Vectors made with the meshoptimizer npm package (1.3.0): its encoder
 /// compressed the data and its own decoder produced `decoded`.

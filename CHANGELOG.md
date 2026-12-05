@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Modelling library** (`package:flutter3d/modeling.dart`): lofts,
+- **Modelling library** (`package:flutter3d_engine/modeling.dart`): lofts,
   side-view extrusions, airfoil lifting surfaces, ellipsoid lofts, beams and
   tubes between points, decals and strip decals on curved surfaces, the
   `Vehicle` base class (wheels, lamps, a per-frame `tick`) and

@@ -65,7 +65,7 @@ The most important come first.
    - Point joints have no cone or twist limits.
    - See [PHYSICS.md](PHYSICS.md#limitations).
 8. **Name clashes with Flutter.** Flutter and the engine both define
-   `Matrix4` and `Transform`. Import `package:flutter3d/material.dart` (or
+   `Matrix4` and `Transform`. Import `package:flutter3d_engine/material.dart` (or
    `widgets.dart`) to get the engine's meaning for both. Flutter's
    `Transform` widget then needs a prefixed import.
 

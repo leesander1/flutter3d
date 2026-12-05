@@ -2,7 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Transform, Matrix4;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 class _Recorder implements DrawTarget {
   List<DrawCommand> commands = <DrawCommand>[];

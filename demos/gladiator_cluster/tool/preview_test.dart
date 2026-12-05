@@ -9,7 +9,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Matrix4, Transform;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 import 'package:gladiator_cluster/gladiator.dart';
 import 'package:gladiator_cluster/studio.dart';
 

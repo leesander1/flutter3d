@@ -23,7 +23,7 @@ bodies, the system, joints and raycasts) and its parts:
 - `physics_convex.dart`: `ConvexHull`.
 - `physics_solver.dart`: the impulse solver.
 
-All of it is exported from `package:flutter3d/flutter3d.dart`.
+All of it is exported from `package:flutter3d_engine/flutter3d.dart`.
 
 ---
 

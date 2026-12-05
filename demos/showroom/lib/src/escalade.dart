@@ -9,9 +9,9 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 const double _wheelbase = 3.071;
 const double _axle = _wheelbase / 2;

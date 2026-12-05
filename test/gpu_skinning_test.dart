@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/src/gpu_scene_common.dart'
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/src/gpu_scene_common.dart'
     show kSceneDrawFloats, kSceneSkinFloats, packSceneSkin, packSceneVertices, writeSceneDraw;
 
 /// A two-bone arm along +y: root at the origin, elbow at y = 1, tip at y = 2.

@@ -3,7 +3,7 @@
 /// feature list, a first program and the footer.
 library;
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 import 'package:material_ui/material_ui.dart';
 
 import '../code_view.dart';
@@ -385,7 +385,7 @@ class _Install extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 340),
-    child: const CodeView(r'flutter pub add flutter3d', language: 'bash'),
+    child: const CodeView(r'flutter pub add flutter3d_engine', language: 'bash'),
   );
 }
 
@@ -428,7 +428,7 @@ class _Dots extends StatelessWidget {
 
 // --------------------------------------------------------------- below
 
-const String _firstScene = '''import 'package:flutter3d/material.dart';
+const String _firstScene = '''import 'package:flutter3d_engine/material.dart';
 
 void main() {
   final scene = Scene3D(

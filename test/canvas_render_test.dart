@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart' hide Transform, Matrix4;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// Every triangle of a closed convex-ish shape built around [center] must
 /// face away from it, and its stored normals must agree with its winding.

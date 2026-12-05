@@ -1,7 +1,7 @@
-// Compiles only if package:flutter3d/material.dart resolves the Matrix4 and
+// Compiles only if package:flutter3d_engine/material.dart resolves the Matrix4 and
 // Transform clashes: everything below uses unprefixed names from both
 // Flutter and the engine.
-import 'package:flutter3d/material.dart';
+import 'package:flutter3d_engine/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

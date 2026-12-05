@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// A dark studio scene: a key light, a cool fill, a warm rim, soft ground
 /// shadow, and a floor disc that fades into the backdrop.

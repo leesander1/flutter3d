@@ -3,7 +3,7 @@
 ![The showroom's models: fire engine, fighter jet, airplane, Carnival and Escalade](../../docs/media/showroom-lineup.png)
 
 Vehicles built in code with flutter3d, on the engine's model bench
-(`package:flutter3d/bench.dart`): drag to orbit, pinch or scroll to zoom,
+(`package:flutter3d_engine/bench.dart`): drag to orbit, pinch or scroll to zoom,
 pick a model along the bottom, try its actions, and switch the lamps on and
 off.
 
@@ -18,7 +18,7 @@ off.
 ![The fighter jet firing its missiles](../../docs/media/showroom-missiles.gif)
 
 The models are built with the engine's modelling library
-(`package:flutter3d/modeling.dart`): lofted bodies, side-view extrusions,
+(`package:flutter3d_engine/modeling.dart`): lofted bodies, side-view extrusions,
 airfoil wings, decals, beams and tubes, on the `Vehicle` base class. To add
 one, write a `Model` or `Vehicle` subclass and list it in
 `lib/src/garage.dart`. [docs/MODELING.md](../../docs/MODELING.md) is the

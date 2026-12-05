@@ -12,8 +12,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 const double _noseZ = 3.2, _boomEnd = -7.4;
 const double _mastZ = -0.15, _rotorY = 3.32, _rotorR = 5.4;

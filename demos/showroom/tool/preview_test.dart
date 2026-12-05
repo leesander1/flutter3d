@@ -7,7 +7,7 @@
 // escalade, airplane, fire_truck, fighter_jet) to render just that one.
 import 'dart:io';
 
-import 'package:flutter3d/bench_tools.dart';
+import 'package:flutter3d_engine/bench_tools.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:showroom/src/garage.dart';
 

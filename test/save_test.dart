@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// Builds a small deterministic simulation with a transform, a rigid body, an
 /// iso grid position, an economy component, a mesh render, and a few scheduled

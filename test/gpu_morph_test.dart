@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/src/gpu_scene_common.dart'
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/src/gpu_scene_common.dart'
     show halfBits, kSceneDrawFloats, kSceneMorphWords, packSceneMorph, packSceneVertices, sceneVisibleCopies, writeSceneDraw;
 
 /// IEEE half bits back to a double (as the shader's unpackHalf2x16).

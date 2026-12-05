@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/src/gpu_scene_common.dart' show kSceneDrawFloats, writeSceneDraw;
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/src/gpu_scene_common.dart' show kSceneDrawFloats, writeSceneDraw;
 
 /// A glTF with one triangle and [rest] merged in.
 GltfModel _load(Map<String, dynamic> rest, {List<Map<String, dynamic>>? extraViews, List<Map<String, dynamic>>? extraAccessors}) {

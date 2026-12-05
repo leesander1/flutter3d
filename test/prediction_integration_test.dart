@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// A [LockstepSimulation] that tracks a single entity's position and applies
 /// PLACE_BUILDING commands by moving +1 on X. Used by both clients.

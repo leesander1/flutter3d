@@ -7,7 +7,7 @@
 /// identically on every client + the authoritative server.
 library;
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 
 import 'ai.dart';
 import 'commands.dart';

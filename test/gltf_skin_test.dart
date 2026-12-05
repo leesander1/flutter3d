@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter3d/flutter3d.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
 
 /// A two-joint arm under an "Armature" node at x = 5, skinning a strip from
 /// y = 0 to y = 2. The mesh node itself sits at x = 2 (glTF ignores a skinned

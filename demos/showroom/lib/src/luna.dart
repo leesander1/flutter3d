@@ -15,8 +15,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 final Vector4 _coat = rgb(0.56, 0.34, 0.17);
 final Vector4 _coatDark = rgb(0.45, 0.26, 0.12);

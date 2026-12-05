@@ -20,8 +20,8 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter3d/flutter3d.dart';
-import 'package:flutter3d/modeling.dart';
+import 'package:flutter3d_engine/flutter3d.dart';
+import 'package:flutter3d_engine/modeling.dart';
 
 const double _noseZ = 8.2, _tailZ = -7.3; // radome tip, end of the fuselage
 const double _wingY = 2.05, _span = 5.4;

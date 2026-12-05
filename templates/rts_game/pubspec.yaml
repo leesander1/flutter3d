@@ -13,7 +13,7 @@ dependencies:
   audioplayers: ^6.8.1
   flutter:
     sdk: flutter
-  flutter3d:
+  flutter3d_engine:
     path: ../..
   material_ui: ^1.11.1
   vector_math: ^2.1.4

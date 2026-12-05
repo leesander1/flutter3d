@@ -4,13 +4,13 @@
 /// models in it:
 ///
 ///     // lib/bench.dart, run with: flutter run -t lib/bench.dart
-///     import 'package:flutter3d/bench.dart';
+///     import 'package:flutter3d_engine/bench.dart';
 ///
 ///     void main() => runBench(<BenchEntry>[
 ///       (id: 'truck', label: 'Truck', make: Truck.new),
 ///     ]);
 ///
-/// The preview and export tools are in `package:flutter3d/bench_tools.dart`.
+/// The preview and export tools are in `package:flutter3d_engine/bench_tools.dart`.
 /// See docs/MODELING.md.
 library;
 

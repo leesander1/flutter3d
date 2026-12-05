@@ -32,7 +32,7 @@ import 'morph.dart' show MorphMesh;
 import 'skinning.dart' show SkinnedMesh;
 import 'surface.dart';
 
-const String _bundle = 'packages/flutter3d/shaders/scene.ipsb';
+const String _bundle = 'packages/flutter3d_engine/shaders/scene.ipsb';
 const int _vertexFloats = kSceneVertexFloats;
 
 class _GpuMesh {

@@ -8,7 +8,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 
 /// A stub screen shown on web / non-io targets where no authoritative server
 /// can run. Keeps the runner entry point consistent across platforms.

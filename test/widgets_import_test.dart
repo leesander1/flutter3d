@@ -1,4 +1,4 @@
-import 'package:flutter3d/widgets.dart';
+import 'package:flutter3d_engine/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

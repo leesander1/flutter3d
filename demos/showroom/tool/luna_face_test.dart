@@ -2,7 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter3d/bench.dart';
+import 'package:flutter3d_engine/bench.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:showroom/src/luna.dart';
 

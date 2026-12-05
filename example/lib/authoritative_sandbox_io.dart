@@ -9,7 +9,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter3d/flutter3d.dart' as f3d;
+import 'package:flutter3d_engine/flutter3d.dart' as f3d;
 
 /// Tiles per side of the square grid.
 const int kGridSize = 7;
