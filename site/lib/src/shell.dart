@@ -11,6 +11,7 @@ import 'theme.dart';
 
 const String kRepoUrl = 'https://github.com/leesander1/flutter3d';
 const String kVersion = '0.1.0';
+const String kPubUrl = 'https://pub.dev/packages/flutter3d_engine';
 
 /// Go to a page of the site ('/docs/physics') or open an outside link.
 void go(BuildContext context, String to) {
@@ -67,6 +68,7 @@ class TopBar extends StatelessWidget {
         link('Docs', '/docs/getting-started', id: 'docs'),
         link('Examples', '/examples', id: 'examples'),
         if (!narrow) link('API', '/api/index.html'),
+        if (!narrow) link('pub.dev', kPubUrl),
         if (!narrow) link('GitHub', kRepoUrl),
         if (!narrow) ...<Widget>[
           const SizedBox(width: 8),
@@ -174,6 +176,7 @@ class Footer extends StatelessWidget {
               for (final g in kGames) (g.title, g.url),
             ]),
             col('Project', <(String, String)>[
+              ('pub.dev', kPubUrl),
               ('GitHub', kRepoUrl),
               ('Issues', '$kRepoUrl/issues'),
             ]),
