@@ -63,9 +63,8 @@ bool _cartoonCoat = false;
 /// deep, so the ink line round her goes wavy like the drawings'.
 double _fur(Vector3 p) {
   if (_cartoonCoat) {
-    final a = _noise(p.x * 16 + 4, p.y * 16 + 2, p.z * 16 + 8);
-    final b = _noise(p.x * 36 + 1, p.y * 36 + 9, p.z * 36 + 3);
-    return 2.4 * math.pow((a * 0.75 + b * 0.25), 1.8).toDouble();
+    final a = _noise(p.x * 11 + 4, p.y * 11 + 2, p.z * 11 + 8);
+    return 1.2 * a * a;
   }
   final a = 1 - (2 * _noise(p.x * 42, p.y * 42, p.z * 42) - 1).abs();
   final b = 1 - (2 * _noise(p.x * 95 + 17, p.y * 95 + 5, p.z * 95 + 11) - 1).abs();
@@ -165,6 +164,9 @@ double _earShape(Vector3 p, double s) {
 
 double _earField(Vector3 p, double s) {
   final d = _earShape(p, s);
+  if (_cartoonCoat) {
+    return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), s > 0 ? _leftEarTufts : _rightEarTufts);
+  }
   return d.abs() > 0.03 ? d : d - 0.01 * _fur(p);
 }
 
@@ -181,8 +183,139 @@ double _headFur(Vector3 p) {
 }
 
 double _headField(Vector3 p) {
+  // The cartoon's face is on its beard too (for laying the eyes, nose and
+  // mouth on it).
+  if (_cartoonCoat) return math.min(_toonHeadField(p), _beardField(p));
   final d = _headShape(p);
   return d.abs() > 0.03 ? d : d - _headFur(p) * _fur(p);
+}
+
+// ------------------------------------------------------------ cartoon hair
+
+/// A tuft of hair: a cone from [a] (radius [ra]) tapering to a rounded
+/// end (radius [rb]) at [b]: a soft curl, as the drawings scallop it.
+typedef _Tuft = ({Vector3 a, Vector3 b, double ra, double rb});
+
+/// [d] with [tufts] grown out of it, blended in at their roots. Points
+/// further than [reach] outside [d] skip the tufts (they cannot touch).
+double _withTufts(Vector3 p, double d, List<_Tuft> tufts, {double reach = 0.08}) {
+  if (d > reach) return d;
+  for (final t in tufts) {
+    d = smoothUnion(d, sdCapsule(p, t.a, t.b, t.ra, t.rb), 0.01);
+  }
+  return d;
+}
+
+/// Tufts standing out of an ellipsoid (centre [c], radii [r]) all over,
+/// except where [skip] says (a face, the neck): [len] long, longer
+/// upward by [up], drooping a little at the sides. Fibonacci-spread, with
+/// lengths varied by a hash so they don't look combed.
+List<_Tuft> _tuftsOn(Vector3 c, Vector3 r, int count, double len,
+    {double up = 0, double ra = 0.034, double rb = 0.014, bool Function(Vector3 dir)? skip, int seed = 0}) {
+  final out = <_Tuft>[];
+  const golden = 2.399963;
+  for (int i = 0; i < count; i++) {
+    final y = 1 - 2 * (i + 0.5) / count;
+    final rr = math.sqrt(1 - y * y);
+    final dir = Vector3(math.cos(i * golden) * rr, y, math.sin(i * golden) * rr);
+    if (skip != null && skip(dir)) continue;
+    final n = Vector3(dir.x / r.x, dir.y / r.y, dir.z / r.z)..normalize();
+    final base = c + Vector3(dir.x * r.x, dir.y * r.y, dir.z * r.z) * 0.9;
+    final l = len * (0.7 + 0.6 * _hash(i, seed, 7)) * (1 + up * math.max(0, dir.y));
+    // Swirled a little to one side (curls, not spikes), drooping at the
+    // sides.
+    final swirl = n.cross(Vector3(0, 1, 0));
+    final tip = (n + swirl * (0.6 * (_hash(i, seed, 3) - 0.3)) + Vector3(0, -0.35 * (1 - dir.y.abs()), 0))..normalize();
+    out.add((a: base, b: base + tip * l, ra: ra, rb: rb));
+  }
+  return out;
+}
+
+// The head's rough ellipsoid (in the head's frame), for placing tufts.
+final Vector3 _headC = Vector3(0, 0.15, 0.04), _headR = Vector3(0.172, 0.165, 0.152);
+
+/// The head's tufts: a messy topknot (longest on top) and a fringe all
+/// round, leaving the face and the underside of the jaw clear.
+final List<_Tuft> _headTufts = _tuftsOn(_headC, _headR, 130, 0.02, up: 1.2, ra: 0.036, rb: 0.022, seed: 1,
+    skip: (d) => d.y < -0.3 || (d.z > 0.35 && d.y < 0.5));
+
+double _toonHeadField(Vector3 p) {
+  final d = _headShape(p);
+  return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), _headTufts);
+}
+
+/// The beard: a puff round the muzzle and cheeks standing a little proud of
+/// the face (so its ink line shows on it, as in the drawings), with wisps
+/// hanging from its lower edge.
+double _beardShape(Vector3 p) {
+  var d = sdEllipsoid(p, Vector3(0, 0.056, 0.2), Vector3(0.106, 0.082, 0.1));
+  for (final s in <double>[1, -1]) {
+    d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.078, 0.04, 0.15), Vector3(0.075, 0.07, 0.078)), 0.03);
+  }
+  return d;
+}
+
+final List<_Tuft> _beardTufts = <_Tuft>[
+  for (int k = 0; k < 9; k++)
+    () {
+      final a = -2.75 + 2.35 * k / 8; // round the lower edge, side to side
+      final base = Vector3(0.12 * math.cos(a), 0.05 + 0.07 * math.sin(a), 0.165 - 0.03 * math.cos(a).abs());
+      final dir = Vector3(math.cos(a) * 0.7, -1, 0.3)..normalize();
+      return (a: base, b: base + dir * (0.03 + 0.014 * _hash(k, 3, 1)), ra: 0.026, rb: 0.01);
+    }(),
+];
+
+double _beardField(Vector3 p) {
+  final d = _beardShape(p);
+  return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), _beardTufts, reach: 0.06);
+}
+
+/// The cartoon ear: the flap, with wisps fanning from its lower edge and
+/// back.
+List<_Tuft> _earTufts(double s) => <_Tuft>[
+  for (int k = 0; k < 6; k++)
+    () {
+      final z = -0.06 + 0.12 * k / 5;
+      final base = Vector3(s * 0.03, -0.215, z * 0.9);
+      final dir = Vector3(s * 0.25, -1, z * 6)..normalize();
+      return (a: base, b: base + dir * (0.032 + 0.016 * _hash(k, s.round(), 5)), ra: 0.028, rb: 0.012);
+    }(),
+];
+final List<_Tuft> _leftEarTufts = _earTufts(1), _rightEarTufts = _earTufts(-1);
+
+/// The cartoon tail: thin at the root and flaring into a plume, with tufts
+/// fanning round its end and a long one at the tip.
+List<_Tuft> _makeTailTufts() {
+  final out = <_Tuft>[];
+  for (final s in <double>[0.5, 0.65, 0.8, 0.92]) {
+    final c = _spine(s);
+    final t = (_spine(s + 0.01) - c)..normalize();
+    final side = Vector3(1, 0, 0);
+    final up = t.cross(side)..normalize();
+    for (int k = 0; k < 8; k++) {
+      final a = k * math.pi / 4 + s * 2;
+      final out0 = side * math.cos(a) + up * math.sin(a);
+      final dir = (out0 + t * 0.9)..normalize();
+      out.add((a: c, b: c + dir * (0.045 + 0.03 * s), ra: 0.036, rb: 0.02));
+    }
+  }
+  final tip = _spine(1);
+  final t = (tip - _spine(0.97))..normalize();
+  out.add((a: tip, b: tip + t * 0.06, ra: 0.04, rb: 0.022));
+  return out;
+}
+
+final List<_Tuft> _tailTufts = _makeTailTufts();
+
+double _toonTailField(Vector3 p) {
+  var d = sdSphere(p, Vector3(0, 0, 0.01), 0.04);
+  const n = 10;
+  double r(double s) => 0.028 + 0.03 * _ramp(0.25, 0.75, s);
+  for (int k = 0; k < n; k++) {
+    final s0 = k / n, s1 = (k + 1) / n;
+    d = smoothUnion(d, sdCapsule(p, _spine(s0), _spine(s1), r(s0), r(s1)), 0.02);
+  }
+  return _withTufts(p, d, _tailTufts);
 }
 
 /// The tail: a tapering plume curling up, in the tail's frame.
@@ -450,7 +583,9 @@ class Luna extends Model {
     _head = scene.group(parent: _body, position: _headPivot - _centre);
     // The drawings give her a big, chibi head.
     if (cartoon) scene.setScale(_head, Vector3.all(1.32));
-    final head = sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
+    final head = cartoon
+        ? sdfMesh(_toonHeadField, Vector3(-0.27, -0.17, -0.2), Vector3(0.27, 0.43, 0.32), 0.006, color: (_) => _toonCoat)
+        : sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
         color: (p) {
           final c = _coatOf(p, _onMuzzle(p) ? _muzzle : _coat, _headField);
           // Darker brows (the drawings have none).
@@ -458,11 +593,17 @@ class Luna extends Model {
           return b > 0 ? c + (_browColour - c) * b : c;
         });
     _part(head, _head);
+    if (cartoon) {
+      // The beard, its own part so it gets its own ink line over the face.
+      final beard = sdfMesh(_beardField, Vector3(-0.2, -0.08, 0.04), Vector3(0.2, 0.16, 0.32), 0.005,
+          color: (_) => _toonMuzzle);
+      _part(beard, _head);
+    }
     // The ears, each on its hinge, a shade darker.
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;
       final field = i == 0 ? _leftEar : _rightEar;
-      final ear = sdfMesh(field, Vector3(s > 0 ? -0.08 : -0.13, -0.29, -0.11), Vector3(s > 0 ? 0.13 : 0.08, 0.07, 0.11), 0.006,
+      final ear = sdfMesh(field, Vector3(s > 0 ? -0.1 : -0.15, -0.33, -0.14), Vector3(s > 0 ? 0.15 : 0.1, 0.07, 0.14), 0.006,
           color: (p) {
             // A lighter, warm tan on the inside of the ear.
             final k = _innerEar(p, s);
@@ -478,9 +619,13 @@ class Luna extends Model {
     _face();
 
     _tail = scene.group(parent: _body, position: _tailPivot - _centre);
-    final tail = sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
-        color: (p) => _coatOf(p, _coat, _tailField));
+    final tail = cartoon
+        ? sdfMesh(_toonTailField, Vector3(-0.16, -0.08, -0.3), Vector3(0.16, 0.4, 0.14), 0.006, color: (_) => _toonCoat)
+        : sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
+            color: (p) => _coatOf(p, _coat, _tailField));
     _part(tail, _tail);
+    // The drawings' tail is a big, proud plume.
+    if (cartoon) scene.setScale(_tail, Vector3.all(1.3));
     _pose(0);
   }
 
