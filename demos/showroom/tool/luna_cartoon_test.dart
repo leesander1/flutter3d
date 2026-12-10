@@ -19,6 +19,8 @@ void main() {
         ('east', null, Vector3(3.0, 0.7, 0.0)),
         ('run', 'Run', Vector3(-3.2, 0.5, 0.0)),
         ('sit', 'Sit', Vector3(1.4, 0.9, 2.4)),
+        // From under the (one-sided, so see-through) floor: her soles.
+        ('paws', null, Vector3(0.25, -1.4, 0.35)),
       ]) {
         final scene = buildStudio();
         final luna = Luna.cartoon(scene)..build();
@@ -28,7 +30,7 @@ void main() {
         }
         scene.camera
           ..position = eye
-          ..lookAt = Vector3(0, 0.42, 0)
+          ..lookAt = name == 'paws' ? Vector3(0, 0.1, 0) : Vector3(0, 0.42, 0)
           ..fovDegrees = 26;
         final img = await scene.renderImage(800, 640, background: paintStudioBackdrop);
         final bytes = (await img.toByteData(format: ui.ImageByteFormat.png))!;

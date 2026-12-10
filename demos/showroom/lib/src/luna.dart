@@ -28,6 +28,7 @@ final Vector4 _black = rgb(0.03, 0.025, 0.025);
 // chocolate brown, the muzzle a touch lighter.
 final Vector4 _toonCoat = rgb(0.6, 0.4, 0.23);
 final Vector4 _toonMuzzle = rgb(0.63, 0.43, 0.25);
+final Vector4 _padColour = rgb(0.16, 0.1, 0.08);
 final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
 
 // Where the head and tail turn, in the dog's frame.
@@ -276,13 +277,15 @@ final Vector3 _headC = Vector3(0, 0.15, 0.04), _headR = Vector3(0.172, 0.165, 0.
 /// The head's fringe: as the drawings ink it, one fluffy mass with a short,
 /// jagged edge of wisps all round its outline (a little longer on top),
 /// leaving the face and the underside of the jaw clear.
-final List<_Tuft> _headTufts = _tuftsOn(_headC, _headR, 200, 0.024,
-    up: 0.5, ra: 0.018, rb: 0.003, sink: 0.97, swirl: 0.5, flow: 0.72, seed: 1,
+final List<_Tuft> _headTufts = _tuftsOn(_headC, _headR, 170, 0.024,
+    up: 0.3, ra: 0.018, rb: 0.003, sink: 0.97, swirl: 0.35, flow: 0.82, seed: 1,
     skip: (d) => d.y < -0.3 || (d.z > 0.35 && d.y < 0.5));
 
 double _toonHeadField(Vector3 p) {
   final d = _headShape(p);
-  return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), _headTufts);
+  // Blended smoothly so the top reads as one soft mass (few ink lines
+  // inside it), while the outline stays jagged.
+  return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), _headTufts, blend: 0.016);
 }
 
 /// The beard: a puff round the muzzle and cheeks standing a little proud of
@@ -544,6 +547,23 @@ class Luna extends Model {
     if (cartoon) scene.add(outlineShell(mesh, _ink), parent: parent, surface: outlineSurface());
   }
 
+  /// The cartoon's lower leg: the coat, with dark pads on the sole of the
+  /// paw (a big pad behind and three toe beans in front, as the drawings
+  /// show when she lifts a foot).
+  Vector4 _pawColour(Vector3 p) {
+    if (p.y > -0.15) return _toonCoat;
+    double spot(double x, double z, double rx, double rz) {
+      final dx = (p.x - x) / rx, dz = (p.z - z) / rz;
+      return dx * dx + dz * dz;
+    }
+
+    final onPad = spot(0, 0.012, 0.036, 0.03) < 1 ||
+        spot(-0.03, 0.06, 0.014, 0.016) < 1 ||
+        spot(0, 0.072, 0.014, 0.016) < 1 ||
+        spot(0.03, 0.06, 0.014, 0.016) < 1;
+    return onPad ? _padColour : _toonCoat;
+  }
+
   /// The coat's colour at [p]: textured, or flat for the cartoon.
   Vector4 _coatOf(Vector3 p, Vector4 base, double Function(Vector3) field) =>
       cartoon ? (identical(base, _muzzle) ? _toonMuzzle : _toonCoat) : _coatAt(p, base, field);
@@ -621,7 +641,7 @@ class Luna extends Model {
     final upper = sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
         color: (p) => _coatOf(p, _coat, _upperLeg));
     final lower = sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
-        color: (p) => _coatOf(p, _coat, _lowerLeg));
+        color: (p) => cartoon ? _pawColour(p) : _coatOf(p, _coat, _lowerLeg));
     for (final hip in _hips) {
       final u = scene.group(parent: _body, position: hip - _centre);
       _part(upper, u);
