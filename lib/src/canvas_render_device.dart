@@ -400,6 +400,9 @@ class CanvasRenderDevice implements DrawTarget {
       final shin = s.shininess;
       final refl = s.reflectivity;
       final unlit = s.unlit;
+      // Cartoon shading: even sky light and the lamps' light in flat steps
+      // (here per vertex, so the steps' edges follow the mesh).
+      final bands = s.toonBands;
       final pos = flat.pos, nrm = flat.nrm, col = flat.col;
       final texture = s.texture;
       final glow = s.emissiveMap;
@@ -591,7 +594,7 @@ class CanvasRenderDevice implements DrawTarget {
             vz /= vlen;
           }
           // Hemisphere ambient.
-          final up = ny * 0.5 + 0.5;
+          final up = bands > 0 ? 0.7 : ny * 0.5 + 0.5;
           var ao = 1.0;
           if (occlusion != null && uv != null && occlusionK > 0) {
             _sampleAt(occlusion, aoXf, uv, i, tu, tv);
@@ -601,6 +604,9 @@ class CanvasRenderDevice implements DrawTarget {
           var dg = _amb * (grg + (skg - grg) * up) * ao;
           var db = _amb * (grb + (skb - grb) * up) * ao;
           var sr = 0.0, sg = 0.0, sb = 0.0;
+          // The lamps' light alone, and all of it as if square on (for the
+          // cartoon bands).
+          var lr0 = 0.0, lg0 = 0.0, lb0 = 0.0, fr = 0.0, fg = 0.0, fb = 0.0;
           for (int k = 0; k < _lightCount; k++) {
             final o = k * 14;
             double dx, dy, dz, att = 1;
@@ -635,12 +641,15 @@ class CanvasRenderDevice implements DrawTarget {
               }
             }
             final ndl = nx * dx + ny * dy + nz * dz;
-            if (ndl <= 0) continue;
             final lr = _lt[o + 4], lg = _lt[o + 5], lb = _lt[o + 6];
+            fr += lr * att;
+            fg += lg * att;
+            fb += lb * att;
+            if (ndl <= 0) continue;
             final dk = ndl * att;
-            dr += lr * dk;
-            dg += lg * dk;
-            db += lb * dk;
+            lr0 += lr * dk;
+            lg0 += lg * dk;
+            lb0 += lb * dk;
             if (spec > 0) {
               var hx = dx + vx, hy = dy + vy, hz = dz + vz;
               final hl = math.sqrt(hx * hx + hy * hy + hz * hz);
@@ -658,6 +667,22 @@ class CanvasRenderDevice implements DrawTarget {
               }
             }
           }
+          if (bands > 0) {
+            // One set of bands for all the lamps together (as a drawing
+            // has one light).
+            final x = (lr0 + lg0 + lb0) / math.max(fr + fg + fb, 1e-4) * bands;
+            final fl = x.floorToDouble();
+            final e = ((x - fl - 0.4) / 0.2).clamp(0.0, 1.0);
+            // The darkest band keeps 45% of the light, as a drawing's
+            // shading only tones the colour down.
+            final k = 0.45 + 0.55 * (math.min(fl, bands - 1.0) + e * e * (3 - 2 * e) + (x >= bands ? 1 : 0)) / bands;
+            lr0 = fr * k;
+            lg0 = fg * k;
+            lb0 = fb * k;
+          }
+          dr += lr0;
+          dg += lg0;
+          db += lb0;
           if (refl > 0) {
             // Mirror the view ray and look up a three-band sky.
             final ndv = nx * vx + ny * vy + nz * vz;

@@ -59,6 +59,7 @@ class Surface implements Component {
     this.emissiveUv,
     this.occlusionUv,
     this.shadowCatcher = false,
+    this.toonBands = 0,
   });
 
   /// What an entity with no [Surface] gets.
@@ -140,6 +141,15 @@ class Surface implements Component {
 
   /// Skip lighting and draw the vertex colors as they are.
   bool unlit;
+
+  /// Cartoon (cel) shading: the light from the lamps falls in this many
+  /// flat steps, with soft edges between them, instead of a smooth
+  /// gradient (all the lamps banded together, as if one light; the
+  /// darkest step keeps 45% of it), and the light from the sky is even all
+  /// round. 0 (the
+  /// default) shades smoothly; 2 or 3 suits most cartoon art. Pair it with
+  /// an ink line from `outlineShell` (`modeling.dart`).
+  int toonBands;
 
   /// Draw both faces (sheets, glass panes, open shells).
   bool doubleSided;

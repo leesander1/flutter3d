@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Cartoon shading.** `Surface.toonBands` lights a surface in flat steps
+  (all the lamps banded together, the darkest step keeping 45% of the light)
+  with even sky light, on the GPU, web and canvas devices.
+- **Ink outlines.** `outlineShell` and `outlineSurface` (`modeling.dart`)
+  give any mesh a solid outline with the inverted-hull trick, with no
+  renderer support needed.
+- **Showroom:** `Luna.cartoon`, Luna drawn like Luna World's 2D art.
+
 ## 0.1.0
 
 First release, published as `flutter3d_engine`.

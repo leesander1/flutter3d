@@ -24,6 +24,7 @@ final List<BenchEntry> kGarage = <BenchEntry>[
   (id: 'dump_truck', label: 'Dump truck', make: DumpTruck.new),
   (id: 'trash_truck', label: 'Garbage truck', make: TrashTruck.new),
   (id: 'luna', label: 'Luna', make: Luna.new),
+  (id: 'luna_cartoon', label: 'Luna (cartoon)', make: Luna.cartoon),
   (id: 'fighter_jet', label: 'Fighter jet', make: FighterJet.new),
   (id: 'heavy_fighter', label: 'Heavy fighter', make: HeavyFighter.new),
   (id: 'helicopter', label: 'Helicopter', make: Helicopter.new),

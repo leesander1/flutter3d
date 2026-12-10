@@ -14,3 +14,4 @@ export 'src/modeling/vehicle.dart';
 export 'src/modeling/inspect.dart';
 export 'src/modeling/model.dart';
 export 'src/modeling/sdf.dart';
+export 'src/modeling/outline.dart';

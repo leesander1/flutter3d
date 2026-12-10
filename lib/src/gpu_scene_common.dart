@@ -263,6 +263,7 @@ void writeSceneDraw(Float32List data, int o, DrawCommand cmd, Surface s,
     data[o + 16] = sgn * (a11 * a22 - a12 * a21);
     data[o + 17] = sgn * (a12 * a20 - a10 * a22);
     data[o + 18] = sgn * (a10 * a21 - a11 * a20);
+    data[o + 19] = s.toonBands.toDouble();
     data[o + 20] = sgn * (a02 * a21 - a01 * a22);
     data[o + 21] = sgn * (a00 * a22 - a02 * a20);
     data[o + 22] = sgn * (a01 * a20 - a00 * a21);

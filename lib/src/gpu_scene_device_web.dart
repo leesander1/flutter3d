@@ -413,8 +413,15 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     let v = normalize(frame.camPos.xyz - i.world);
     // Occlusion shades the light from all around (ambient, reflections).
-    let ambient = frame.camPos.w * mix(frame.ground.rgb, frame.sky.rgb, n.y * 0.5 + 0.5) * ao;
+    var ambient = frame.camPos.w * mix(frame.ground.rgb, frame.sky.rgb, n.y * 0.5 + 0.5) * ao;
+    // Cartoon shading: the sky lights it evenly (no gradient over the
+    // form), and the lamps' light falls in flat bands.
+    let bands = draw.n0.w;
+    if (bands > 0.5) {
+      ambient = frame.camPos.w * mix(frame.ground.rgb, frame.sky.rgb, 0.7) * ao;
+    }
     var diff = vec3f(0.0);
+    var full = vec3f(0.0); // all the lamps' light, as if square on
     var spec = vec3f(0.0);
     let count = i32(frame.misc.z);
     for (var k = 0; k < count; k++) {
@@ -440,6 +447,7 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
       }
       let ndl = max(dot(n, dir), 0.0);
       diff += l1.rgb * (ndl * att);
+      full += l1.rgb * att;
       if (ndl > 0.0 && specK > 0.0) {
         let h = normalize(dir + v);
         spec += l1.rgb * (pow(max(dot(n, h), 0.0), shininess) * att * specK);
@@ -447,7 +455,16 @@ fn fs(i: VOut, @builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     // Shadow dims the light that comes straight from the lamps; ambient
     // and reflections stay.
-    let reach = lightReaching(i.world, normalize(i.normal), i.depth);
+    var reach = lightReaching(i.world, normalize(i.normal), i.depth);
+    if (bands > 0.5) {
+      // One set of bands for all the lamps together (as a drawing has one
+      // light), shadow included.
+      let x = dot(diff, vec3f(1.0)) / max(dot(full, vec3f(1.0)), 1e-4) * smoothstep(0.35, 0.65, reach) * bands;
+      // The darkest band keeps 45% of the light, as a drawing's shading
+      // only tones the colour down.
+      diff = full * (0.45 + 0.55 * (min(floor(x), bands - 1.0) + smoothstep(0.4, 0.6, fract(x)) + step(bands, x)) / bands);
+      reach = 1.0;
+    }
     diff = ambient + diff * reach;
     spec = spec * reach;
     if (reflectK > 0.0) {

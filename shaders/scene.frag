@@ -163,7 +163,14 @@ void main() {
     vec3 v = normalize(frame.camPos.xyz - v_world);
     // Occlusion shades the light from all around (ambient, reflections).
     vec3 ambient = frame.camPos.w * mix(frame.ground.rgb, frame.sky.rgb, n.y * 0.5 + 0.5) * ao;
+    // Cartoon shading: the sky lights it evenly (no gradient over the
+    // form), and the lamps' light falls in flat bands.
+    float bands = draw.n0.w;
+    if (bands > 0.5) {
+      ambient = frame.camPos.w * mix(frame.ground.rgb, frame.sky.rgb, 0.7) * ao;
+    }
     vec3 diff = vec3(0.0);
+    vec3 full = vec3(0.0); // all the lamps' light, as if square on
     vec3 spec = vec3(0.0);
     int count = int(frame.misc.z);
     for (int k = 0; k < 8; k++) {
@@ -190,6 +197,7 @@ void main() {
       }
       float ndl = max(dot(n, dir), 0.0);
       diff += l1.rgb * (ndl * att);
+      full += l1.rgb * att;
       if (ndl > 0.0 && specK > 0.0) {
         vec3 h = normalize(dir + v);
         spec += l1.rgb * (pow(max(dot(n, h), 0.0), shininess) * att * specK);
@@ -198,6 +206,15 @@ void main() {
     // Shadow dims the light that comes straight from the lamps; ambient
     // and reflections stay.
     float reach = lightReaching(v_world, normalize(v_normal), v_depth);
+    if (bands > 0.5) {
+      // One set of bands for all the lamps together (as a drawing has one
+      // light), shadow included.
+      float x = dot(diff, vec3(1.0)) / max(dot(full, vec3(1.0)), 1e-4) * smoothstep(0.35, 0.65, reach) * bands;
+      // The darkest band keeps 45% of the light, as a drawing's shading
+      // only tones the colour down.
+      diff = full * (0.45 + 0.55 * (min(floor(x), bands - 1.0) + smoothstep(0.4, 0.6, fract(x)) + step(bands, x)) / bands);
+      reach = 1.0;
+    }
     diff = ambient + diff * reach;
     spec = spec * reach;
     if (reflectK > 0.0) {

@@ -24,6 +24,10 @@ final Vector4 _muzzle = rgb(0.64, 0.42, 0.24);
 final Vector4 _innerEarTan = rgb(0.93, 0.74, 0.54);
 final Vector4 _browColour = rgb(0.24, 0.13, 0.06);
 final Vector4 _black = rgb(0.03, 0.025, 0.025);
+// The cartoon's colours, from Luna World's turnaround sprites: a warm
+// chocolate brown, the muzzle a touch lighter.
+final Vector4 _toonCoat = rgb(0.6, 0.4, 0.23);
+final Vector4 _toonMuzzle = rgb(0.63, 0.43, 0.25);
 final Vector4 _tonguePink = rgb(0.98, 0.55, 0.6);
 
 // Where the head and tail turn, in the dog's frame.
@@ -48,9 +52,21 @@ double _noise(double x, double y, double z) {
   return lerp(lerp(x00, x10, v), lerp(x01, x11, v), w);
 }
 
+/// Whether the fields are being meshed for the cartoon style: big, soft
+/// clumps of curls instead of the fine coat (set while a cartoon Luna
+/// builds).
+bool _cartoonCoat = false;
+
 /// The curly coat: 0 in the hollows between curls, 1 on their tops. Puffy
 /// bumps (folded noise) about 2.5 cm across, with finer curls on them.
+/// For the cartoon style, round clumps about 6 cm across and twice as
+/// deep, so the ink line round her goes wavy like the drawings'.
 double _fur(Vector3 p) {
+  if (_cartoonCoat) {
+    final a = _noise(p.x * 16 + 4, p.y * 16 + 2, p.z * 16 + 8);
+    final b = _noise(p.x * 36 + 1, p.y * 36 + 9, p.z * 36 + 3);
+    return 2.4 * math.pow((a * 0.75 + b * 0.25), 1.8).toDouble();
+  }
   final a = 1 - (2 * _noise(p.x * 42, p.y * 42, p.z * 42) - 1).abs();
   final b = 1 - (2 * _noise(p.x * 95 + 17, p.y * 95 + 5, p.z * 95 + 11) - 1).abs();
   return (a * a * 0.7 + b * 0.3).clamp(0.0, 1.0);
@@ -103,8 +119,8 @@ double _headShape(Vector3 p) {
   }
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.0, 0.17), Vector3(0.065, 0.04, 0.055)), 0.03);
   d = smoothUnion(d, sdCapsule(p, Vector3(0, -0.08, -0.02), Vector3(0, 0.05, 0.02), 0.09), 0.04);
-  // Brows: low tufts of fur over the eyes.
-  d = smoothUnion(d, _brows(p), 0.012);
+  // Brows: low tufts of fur over the eyes (the drawings ink them instead).
+  if (!_cartoonCoat) d = smoothUnion(d, _brows(p), 0.012);
   return d;
 }
 
@@ -293,10 +309,18 @@ class _Pose {
 enum _Move { stand, walk, run, sit, bow }
 
 class Luna extends Model {
-  Luna(super.scene);
+  /// [cartoon]: drawn like the 2D art (Luna World's sprites and the
+  /// books): flat colour in two bands of light, an ink outline, and a
+  /// bigger head.
+  Luna(super.scene, {this.cartoon = false});
+
+  /// Luna in the cartoon style.
+  Luna.cartoon(Scene3D scene) : this(scene, cartoon: true);
+
+  final bool cartoon;
 
   @override
-  String get name => 'Luna';
+  String get name => cartoon ? 'Luna (cartoon)' : 'Luna';
 
   @override
   String get blurb => 'Goldendoodle · good girl · walks, runs, jumps and talks';
@@ -314,8 +338,28 @@ class Luna extends Model {
   Vector3 get tailView => Vector3(0, 0.55, -0.3);
 
   // Hair is matte: no shiny highlight (that's what made it look plastic).
-  final Surface _furSurface = Surface(specular: 0.02, shininess: 3);
-  final Surface _shiny = Surface(specular: 0.9, shininess: 100, reflectivity: 0.2);
+  late final Surface _furSurface =
+      cartoon ? Surface(specular: 0, toonBands: 2) : Surface(specular: 0.02, shininess: 3);
+  late final Surface _shiny =
+      cartoon ? Surface(unlit: true) : Surface(specular: 0.9, shininess: 100, reflectivity: 0.2);
+
+  /// How long the cartoon's legs are, of the realistic ones, and so how
+  /// far her body sits lower.
+  static const double _legScale = 0.72;
+  double get _drop => cartoon ? (_hipY - 0.02) * (1 - _legScale) : 0;
+
+  /// The cartoon's ink line, in metres.
+  static const double _ink = 0.009;
+
+  /// Add [mesh] under [parent], and its ink line for the cartoon.
+  void _part(Mesh mesh, Entity parent) {
+    scene.add(mesh, parent: parent, surface: _furSurface);
+    if (cartoon) scene.add(outlineShell(mesh, _ink), parent: parent, surface: outlineSurface());
+  }
+
+  /// The coat's colour at [p]: textured, or flat for the cartoon.
+  Vector4 _coatOf(Vector3 p, Vector4 base, double Function(Vector3) field) =>
+      cartoon ? (identical(base, _muzzle) ? _toonMuzzle : _toonCoat) : _coatAt(p, base, field);
 
   // The body's middle: it pitches and bobs about here.
   static final Vector3 _centre = Vector3(0, 0.37, 0);
@@ -368,38 +412,52 @@ class Luna extends Model {
 
   @override
   void build() {
+    _cartoonCoat = cartoon;
+    try {
+      _build();
+    } finally {
+      _cartoonCoat = false;
+    }
+  }
+
+  void _build() {
     root = scene.group();
     // The body pitches and bobs as a whole: the head, tail and legs ride
     // on it.
     _body = scene.group(parent: root, position: _centre);
     final holder = scene.group(parent: _body, position: -_centre);
     final body = sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
-        color: (p) => _coatAt(p, _coat, _bodyField));
-    scene.add(body, parent: holder, surface: _furSurface);
+        color: (p) => _coatOf(p, _coat, _bodyField));
+    _part(body, holder);
 
     // Legs: one upper and one lower mesh, shared by all four.
     final upper = sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
-        color: (p) => _coatAt(p, _coat, _upperLeg));
+        color: (p) => _coatOf(p, _coat, _upperLeg));
     final lower = sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
-        color: (p) => _coatAt(p, _coat, _lowerLeg));
+        color: (p) => _coatOf(p, _coat, _lowerLeg));
     for (final hip in _hips) {
       final u = scene.group(parent: _body, position: hip - _centre);
-      scene.add(upper, parent: u, surface: _furSurface);
+      _part(upper, u);
       final l = scene.group(parent: u, position: Vector3(0, -_upper, 0));
-      scene.add(lower, parent: l, surface: _furSurface);
+      _part(lower, l);
+      // Short, stubby legs for the cartoon (and the body lowered to match,
+      // in _pose).
+      if (cartoon) scene.setScale(u, Vector3(1.08, _legScale, 1.08));
       _upperLegs.add(u);
       _lowerLegs.add(l);
     }
 
     _head = scene.group(parent: _body, position: _headPivot - _centre);
+    // The drawings give her a big, chibi head.
+    if (cartoon) scene.setScale(_head, Vector3.all(1.32));
     final head = sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
         color: (p) {
-          final c = _coatAt(p, _onMuzzle(p) ? _muzzle : _coat, _headField);
-          // Darker brows.
-          final b = _onBrow(p);
+          final c = _coatOf(p, _onMuzzle(p) ? _muzzle : _coat, _headField);
+          // Darker brows (the drawings have none).
+          final b = cartoon ? 0.0 : _onBrow(p);
           return b > 0 ? c + (_browColour - c) * b : c;
         });
-    scene.add(head, parent: _head, surface: _furSurface);
+    _part(head, _head);
     // The ears, each on its hinge, a shade darker.
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;
@@ -408,22 +466,89 @@ class Luna extends Model {
           color: (p) {
             // A lighter, warm tan on the inside of the ear.
             final k = _innerEar(p, s);
+            if (cartoon) return _toonCoat;
             return _coatAt(p, k > 0 ? _coatDark + (_innerEarTan - _coatDark) * k : _coatDark, field);
           });
       final g = scene.group(parent: _head, position: _earHinges[i]);
-      scene.add(ear, parent: g, surface: _furSurface);
+      _part(ear, g);
+      // The drawings' ears are shorter, rounder clumps.
+      if (cartoon) scene.setScale(g, Vector3(1.15, 0.78, 1.15));
       _ears.add(g);
     }
     _face();
 
     _tail = scene.group(parent: _body, position: _tailPivot - _centre);
     final tail = sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
-        color: (p) => _coatAt(p, _coat, _tailField));
-    scene.add(tail, parent: _tail, surface: _furSurface);
+        color: (p) => _coatOf(p, _coat, _tailField));
+    _part(tail, _tail);
     _pose(0);
   }
 
+  /// The cartoon's face, as the drawings ink it: small, tall black oval
+  /// eyes with a glint, a tick over each, a wide rounded button nose in dark
+  /// brown, and a line from it down into a big upturned smile.
+  void _cartoonFace() {
+    final back = Vector3(0, 0, -1);
+    final ink = MeshBuilder()..color = _black;
+    // A flattened ellipsoid lying on the head at [at], facing out along
+    // the surface: [r] its half width, height and depth.
+    void onSkin(MeshBuilder b, Vector3 at, Vector3 r, {Vector4? color, double lift = 0}) {
+      final n = _headNormal(at);
+      final m = Matrix4.compose(at + n * lift, Quaternion.fromTwoVectors(Vector3(0, 0, 1), n), r);
+      b.withTransform(m, () => b.sphere(Vector3.zero(), 1, segments: 20, rings: 12, color: color));
+    }
+
+    for (final side in <double>[1, -1]) {
+      final eye = _hitHead(Vector3(side * 0.07, 0.155, 0.4), back);
+      onSkin(ink, eye, Vector3(0.016, 0.022, 0.009));
+      onSkin(ink, eye + Vector3(side * 0.004 + 0.003, 0.009, 0), Vector3(0.0045, 0.0055, 0.004),
+          color: rgb(1, 1, 1), lift: 0.008);
+      // The tick over the eye, sloping down to the outside.
+      Vector3 brow(double t) =>
+          _hitHead(Vector3(side * (0.055 + 0.035 * t), 0.2 - 0.012 * t * t, 0.4), back) + Vector3(0, 0, 0.002);
+      for (int k = 0; k < 4; k++) {
+        tube(ink, brow(k / 4), brow((k + 1) / 4), 0.0042, segments: 8);
+      }
+    }
+    // The smile: a line down from the nose, then a wide U turning up at
+    // its ends into the cheeks.
+    final nose = _hitHead(Vector3(0, 0.09, 0.4), back);
+    final top = _hitHead(Vector3(0, 0.05, 0.4), back);
+    tube(ink, nose + Vector3(0, -0.02, 0.002), top + Vector3(0, 0, 0.003), 0.005, segments: 8);
+    for (final side in <double>[1, -1]) {
+      Vector3 pt(double t) =>
+          _hitHead(Vector3(side * 0.068 * t, 0.048 + 0.03 * t * t * t, 0.4), back) + Vector3(0, 0, 0.002);
+      for (int k = 0; k < 8; k++) {
+        tube(ink, pt(k / 8), pt((k + 1) / 8), 0.0052, segments: 8);
+      }
+    }
+    scene.add(ink.build(), parent: _head, surface: _shiny);
+    // The nose: a wide rounded triangle, dark brown, with a glint.
+    final nb = MeshBuilder()..color = rgb(0.09, 0.06, 0.05);
+    nb.withTransform(Matrix4.compose(nose + Vector3(0, 0.004, -0.008), Quaternion.identity(), Vector3(0.034, 0.022, 0.026)),
+        () => nb.sphere(Vector3.zero(), 1, segments: 24, rings: 14));
+    nb.withTransform(Matrix4.compose(nose + Vector3(0, -0.009, -0.006), Quaternion.identity(), Vector3(0.017, 0.016, 0.022)),
+        () => nb.sphere(Vector3.zero(), 1, segments: 18, rings: 10));
+    final noseMesh = nb.build();
+    _part(noseMesh, _head);
+    final glint = MeshBuilder()..color = rgb(0.5, 0.45, 0.45);
+    glint.withTransform(
+        Matrix4.compose(nose + Vector3(-0.009, 0.015, 0.01), Quaternion.axisAngle(Vector3(1, 0, 0), -0.6), Vector3(0.009, 0.005, 0.004)),
+        () => glint.sphere(Vector3.zero(), 1, segments: 12, rings: 8));
+    scene.add(glint.build(), parent: _head, surface: Surface(unlit: true, castsShadow: false));
+  }
+
   void _face() {
+    if (cartoon) {
+      _cartoonFace();
+    } else {
+      _features();
+    }
+    _mouthShape();
+  }
+
+  /// The realistic face's eyes, nose and smile.
+  void _features() {
     // A black button nose and big shiny eyes set into the surface, and a
     // smile under the nose.
     final f = MeshBuilder()..color = _black;
@@ -444,7 +569,10 @@ class Luna extends Model {
       }
     }
     scene.add(f.build(), parent: _head, surface: _shiny);
+  }
 
+  void _mouthShape() {
+    final back = Vector3(0, 0, -1);
     // The mouth, cartoon style as in the drawing: under the smile line a
     // dark crescent that opens (it is drawn full open, lying on the muzzle,
     // and squashed up to the smile to shut it), and a little pink tongue
@@ -684,7 +812,7 @@ class Luna extends Model {
       }
     }
 
-    scene.setPosition(_body, _centre + Vector3(0, pose.y, pose.z));
+    scene.setPosition(_body, _centre + Vector3(0, pose.y - _drop, pose.z));
     scene.setRotation(_body, Quaternion.axisAngle(Vector3(1, 0, 0), pose.pitch));
     for (int i = 0; i < 4; i++) {
       scene.setRotation(_upperLegs[i], Quaternion.axisAngle(Vector3(1, 0, 0), pose.hip[i]));
