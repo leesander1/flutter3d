@@ -86,11 +86,11 @@ double _bodyShape(Vector3 p) {
   var d = sdEllipsoid(p, Vector3(0, 0.37, -0.03), Vector3(0.155, 0.15, 0.25));
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.37, 0.13), Vector3(0.15, 0.17, 0.14)), 0.06);
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.39, -0.19), Vector3(0.15, 0.15, 0.13)), 0.06);
-  // The neck. The cartoon's is slimmer and shorter, tucked up inside her
-  // big head and beard so it never shows as a round throat when she
-  // stretches.
+  // The neck. The cartoon's sits a little further back, up under her big
+  // head, and flows into the shoulders with a wider blend: no visible
+  // stalk or crease where it meets the body.
   d = _cartoonCoat
-      ? smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.13), Vector3(0, 0.55, 0.19), 0.078, 0.064), 0.05)
+      ? smoothUnion(d, sdCapsule(p, Vector3(0, 0.4, 0.1), Vector3(0, 0.57, 0.19), 0.095, 0.085), 0.09)
       : smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.15), Vector3(0, 0.6, 0.22), 0.1, 0.09), 0.05);
   // (The legs are their own parts, jointed, so they can move.)
   return d;
@@ -1089,12 +1089,19 @@ class Luna extends Model {
         _head,
         Quaternion.axisAngle(Vector3(0, 1, 0), pose.headTurn) *
             Quaternion.axisAngle(Vector3(0, 0, 1), _tilt) *
-            Quaternion.axisAngle(Vector3(1, 0, 0), pose.headPitch - pose.pitch * 0.6 + chatter + bark));
+            Quaternion.axisAngle(Vector3(1, 0, 0), _headNod(pose) + chatter + bark));
     scene.setRotation(
         _tail,
         Quaternion.axisAngle(Vector3(0, 1, 0), math.sin(t * pose.wagSpeed) * pose.wag) *
             Quaternion.axisAngle(Vector3(1, 0, 0), -0.15 + pose.tailLift));
   }
+
+  /// How far the head pitches on the body. The cartoon's big head sits
+  /// on her shoulders as in the drawings, so it only nods: it mostly rides
+  /// along with the body rather than holding itself level, which would lift
+  /// it off the neck and bare the throat.
+  double _headNod(_Pose pose) =>
+      cartoon ? (pose.headPitch * 0.55 - pose.pitch * 0.2).clamp(-0.3, 0.25) : pose.headPitch - pose.pitch * 0.6;
 
   void _blendInto(_Pose into, _Pose j, double w) {
     into
