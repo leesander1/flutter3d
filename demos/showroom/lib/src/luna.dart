@@ -105,8 +105,31 @@ double _bodyFur(Vector3 p) => 0.005 + 0.003 * _ramp(0.04, 0.14, p.z) * _ramp(0.2
 double _bodyField(Vector3 p) {
   final d = _bodyShape(p);
   // The fur only matters near the skin (it is far cheaper to skip it).
-  return d.abs() > 0.03 ? d : d - _bodyFur(p) * _fur(p);
+  final furred = d.abs() > 0.03 ? d : d - _bodyFur(p) * _fur(p);
+  // The cartoon's chest ruff and belly wisps, which break up the chest's
+  // round bulge as the drawings do.
+  return _cartoonCoat ? _withTufts(p, furred, _bodyTufts, blend: 0.014) : furred;
 }
+
+/// The cartoon's body tufts: a ruff down the front of the chest, wisps
+/// along the underside of the belly, and a few at the back of the neck,
+/// all lying down along the coat so they show mostly at the outline.
+final List<_Tuft> _bodyTufts = <_Tuft>[
+  // The chest ruff: over the front and lower chest, flowing down.
+  for (final t in _tuftsOn(Vector3(0, 0.38, 0.13), Vector3(0.15, 0.17, 0.14), 70, 0.03,
+      ra: 0.022, rb: 0.004, sink: 0.95, swirl: 0.4, flow: 0.7, seed: 11,
+      skip: (d) => d.z < 0.25 || d.y > 0.55))
+    t,
+  // The belly's underline: wisps hanging down and back, front to back.
+  for (int k = 0; k < 11; k++)
+    () {
+      final z = 0.08 - 0.3 * k / 10;
+      final x = (k.isEven ? 0.06 : -0.06) * (0.6 + 0.4 * _hash(k, 2, 9));
+      final base = Vector3(x, 0.245, z);
+      final dir = Vector3(x * 2, -1, -0.45)..normalize();
+      return (a: base, b: base + dir * (0.024 + 0.012 * _hash(k, 4, 1)), ra: 0.02, rb: 0.004);
+    }(),
+];
 
 /// The head, muzzle and topknot, in the head's frame (its origin at the
 /// top of the neck), before the fur.
@@ -1144,10 +1167,25 @@ class Luna extends Model {
       final steps = (dt / (1 / 120)).ceil().clamp(1, 8);
       final h2 = dt / steps;
       for (int k = 0; k < steps; k++) {
-        _earSpin[i].x += (60 * (targetOut - _earAngle[i].x) - 5 * _earSpin[i].x) * h2;
-        _earSpin[i].y += (60 * (targetBack - _earAngle[i].y) - 5 * _earSpin[i].y) * h2;
+        final stiff = cartoon ? 110.0 : 60.0, damp = cartoon ? 12.0 : 5.0;
+        _earSpin[i].x += (stiff * (targetOut - _earAngle[i].x) - damp * _earSpin[i].x) * h2;
+        _earSpin[i].y += (stiff * (targetBack - _earAngle[i].y) - damp * _earSpin[i].y) * h2;
         _earAngle[i].x = (_earAngle[i].x + _earSpin[i].x * h2).clamp(-1.3, 1.3);
         _earAngle[i].y = (_earAngle[i].y + _earSpin[i].y * h2).clamp(-1.2, 1.2);
+      }
+      if (cartoon) {
+        // The cartoon's ears lie against the head: they may lift away
+        // from it a little, never swing into it, and only sway a little
+        // fore and aft.
+        final out = side * _earAngle[i].x;
+        if (out < 0 || out > 0.45) {
+          _earAngle[i].x = side * out.clamp(0.0, 0.45);
+          _earSpin[i].x = 0;
+        }
+        if (_earAngle[i].y.abs() > 0.25) {
+          _earAngle[i].y = _earAngle[i].y.clamp(-0.25, 0.25);
+          _earSpin[i].y = 0;
+        }
       }
       scene.setRotation(_ears[i],
           Quaternion.axisAngle(Vector3(0, 0, 1), _earAngle[i].x) * Quaternion.axisAngle(Vector3(1, 0, 0), _earAngle[i].y));
