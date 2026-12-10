@@ -619,7 +619,7 @@ class Luna extends Model {
     Vector3(-0.09, _hipY, -0.18),
   ];
 
-  late final Entity _body, _head, _tail, _mouthOpen;
+  late final Entity _body, _bodyHolder, _head, _tail, _mouthOpen;
   final List<Entity> _upperLegs = <Entity>[], _lowerLegs = <Entity>[];
 
   // The ears: their hinges, and each one's swing (out, back) and speed.
@@ -664,6 +664,49 @@ class Luna extends Model {
   LunaGait get gait => LunaGait.values[_move.index];
   set gait(LunaGait g) => _move = _Move.values[g.index];
 
+  // Where a game hangs clothes on her (hats, collars, shirts, shoes):
+
+  /// The head, in its own coordinates: the pivot at the origin, the muzzle
+  /// toward +z, the top of the head at about (0, 0.31, 0.03). Things added
+  /// here grow with the cartoon's big head and turn and tilt with it.
+  Entity get headMount => _head;
+
+  /// The body, in the model's coordinates (y up, nose toward +z, feet at
+  /// y = 0 when standing); it pitches and bobs with her.
+  Entity get bodyMount => _bodyHolder;
+
+  /// The four lower legs (front left, front right, back left, back right),
+  /// each in its own coordinates: the knee at the origin, the sole of the
+  /// paw at y = -0.123 (cartoon).
+  List<Entity> get pawMounts => List<Entity>.unmodifiable(_lowerLegs);
+
+  /// The cartoon body's surface (signed distance, model coordinates,
+  /// without fur), for fitting clothes over it.
+  static double cartoonBodySurface(Vector3 p) {
+    _cartoonCoat = true;
+    try {
+      return _bodyShape(p);
+    } finally {
+      _cartoonCoat = false;
+    }
+  }
+
+  /// The cartoon head's surface (head coordinates, without hair).
+  static double cartoonHeadSurface(Vector3 p) {
+    _cartoonCoat = true;
+    try {
+      return _headShape(p);
+    } finally {
+      _cartoonCoat = false;
+    }
+  }
+
+  /// The cartoon lower leg's surface (lower-leg coordinates).
+  static double cartoonPawSurface(Vector3 p) => _toonLowerLeg(p);
+
+  /// How wide the cartoon's ink lines are, for matching clothes to her.
+  static const double inkWidth = _ink;
+
   /// Jump, if she is standing, walking or running.
   void jump() {
     if (_jump < 0 && _move != _Move.sit && _move != _Move.bow) _jump = 0;
@@ -690,7 +733,7 @@ class Luna extends Model {
     // The body pitches and bobs as a whole: the head, tail and legs ride
     // on it.
     _body = scene.group(parent: root, position: _centre);
-    final holder = scene.group(parent: _body, position: -_centre);
+    final holder = _bodyHolder = scene.group(parent: _body, position: -_centre);
     final body = sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
         color: (p) => _coatOf(p, _coat, _bodyField));
     _part(body, holder);
