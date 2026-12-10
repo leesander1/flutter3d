@@ -201,6 +201,10 @@ typedef _Tuft = ({Vector3 a, Vector3 b, double ra, double rb});
 double _withTufts(Vector3 p, double d, List<_Tuft> tufts, {double reach = 0.08}) {
   if (d > reach) return d;
   for (final t in tufts) {
+    // Skip tufts too far off to reach (a cheap check by the root).
+    final dx = p.x - t.a.x, dy = p.y - t.a.y, dz = p.z - t.a.z;
+    final reachT = t.ra + 0.1;
+    if (dx * dx + dy * dy + dz * dz > reachT * reachT) continue;
     d = smoothUnion(d, sdCapsule(p, t.a, t.b, t.ra, t.rb), 0.01);
   }
   return d;

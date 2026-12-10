@@ -38,15 +38,13 @@ Mesh outlineShell(Mesh mesh, double width, {Vector4? color}) {
   final pos = mesh.positionData;
   final nrm = mesh.normalDataOrComputed;
   final n = mesh.vertexCount;
-  // Average the normals of vertices at the same place (to about 0.1 µm of
+  // Average the normals of vertices at the same place (to about 0.1 mm in
   // the mesh's units, which joins split seams without joining neighbours).
-  final key = <String, int>{};
+  final key = <(int, int, int), int>{};
   final group = Int32List(n);
   final sum = <double>[];
-  String at(int i) {
-    String r(double v) => (v * 1e4).round().toString();
-    return '${r(pos[i * 3])},${r(pos[i * 3 + 1])},${r(pos[i * 3 + 2])}';
-  }
+  (int, int, int) at(int i) =>
+      ((pos[i * 3] * 1e4).round(), (pos[i * 3 + 1] * 1e4).round(), (pos[i * 3 + 2] * 1e4).round());
 
   for (int i = 0; i < n; i++) {
     final g = key.putIfAbsent(at(i), () {
