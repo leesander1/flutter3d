@@ -86,7 +86,12 @@ double _bodyShape(Vector3 p) {
   var d = sdEllipsoid(p, Vector3(0, 0.37, -0.03), Vector3(0.155, 0.15, 0.25));
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.37, 0.13), Vector3(0.15, 0.17, 0.14)), 0.06);
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, 0.39, -0.19), Vector3(0.15, 0.15, 0.13)), 0.06);
-  d = smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.15), Vector3(0, 0.6, 0.22), 0.1, 0.09), 0.05);
+  // The neck. The cartoon's is slimmer and shorter, tucked up inside her
+  // big head and beard so it never shows as a round throat when she
+  // stretches.
+  d = _cartoonCoat
+      ? smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.13), Vector3(0, 0.55, 0.19), 0.078, 0.064), 0.05)
+      : smoothUnion(d, sdCapsule(p, Vector3(0, 0.42, 0.15), Vector3(0, 0.6, 0.22), 0.1, 0.09), 0.05);
   // (The legs are their own parts, jointed, so they can move.)
   return d;
 }
@@ -106,20 +111,12 @@ double _bodyField(Vector3 p) {
   final d = _bodyShape(p);
   // The fur only matters near the skin (it is far cheaper to skip it).
   final furred = d.abs() > 0.03 ? d : d - _bodyFur(p) * _fur(p);
-  // The cartoon's chest ruff and belly wisps, which break up the chest's
-  // round bulge as the drawings do.
+  // The cartoon's belly wisps along its underline.
   return _cartoonCoat ? _withTufts(p, furred, _bodyTufts, blend: 0.014) : furred;
 }
 
-/// The cartoon's body tufts: a ruff down the front of the chest, wisps
-/// along the underside of the belly, and a few at the back of the neck,
-/// all lying down along the coat so they show mostly at the outline.
+/// The cartoon's body tufts: wisps along the underside of the belly.
 final List<_Tuft> _bodyTufts = <_Tuft>[
-  // The chest ruff: over the front and lower chest, flowing down.
-  for (final t in _tuftsOn(Vector3(0, 0.38, 0.13), Vector3(0.15, 0.17, 0.14), 70, 0.03,
-      ra: 0.022, rb: 0.004, sink: 0.95, swirl: 0.4, flow: 0.7, seed: 11,
-      skip: (d) => d.z < 0.25 || d.y > 0.55))
-    t,
   // The belly's underline: wisps hanging down and back, front to back.
   for (int k = 0; k < 11; k++)
     () {
@@ -420,6 +417,26 @@ double _upperLeg(Vector3 p) {
   return d.abs() > 0.03 ? d : d - 0.005 * _fur(p);
 }
 
+/// The cartoon's short, chubby legs (as drawn, about 70% as long): really
+/// modelled short, not squashed, so they keep their shape as they swing.
+/// The lower leg's top sits well up inside the upper's bottom, so the knee
+/// shows no seam when it bends.
+const double _toonUpper = 0.115;
+
+double _toonUpperLeg(Vector3 p) {
+  final d = sdCapsule(p, Vector3(0, 0.05, 0), Vector3(0, -_toonUpper, 0), 0.072, 0.066);
+  return d.abs() > 0.03 ? d : d - 0.005 * _fur(p);
+}
+
+double _toonLowerLeg(Vector3 p) {
+  var d = sdCapsule(p, Vector3(0, 0.04, 0), Vector3(0, -0.085, 0.006), 0.056, 0.064);
+  d = smoothUnion(d, sdEllipsoid(p, Vector3(0, -0.093, 0.026), Vector3(0.07, 0.03, 0.085)), 0.03);
+  return d.abs() > 0.03 ? d : d - 0.005 * _fur(p);
+}
+
+/// Where the cartoon's paw meets the ground, below its knee.
+const double _toonPawBottom = 0.123;
+
 double _lowerLeg(Vector3 p) {
   var d = sdCapsule(p, Vector3(0, 0.02, 0), Vector3(0, -0.12, 0.008), 0.057, 0.062);
   d = smoothUnion(d, sdEllipsoid(p, Vector3(0, -0.13, 0.028), Vector3(0.066, 0.04, 0.082)), 0.03);
@@ -558,8 +575,7 @@ class Luna extends Model {
 
   /// How long the cartoon's legs are, of the realistic ones, and so how
   /// far her body sits lower.
-  static const double _legScale = 0.72;
-  double get _drop => cartoon ? (_hipY - 0.02) * (1 - _legScale) : 0;
+  double get _drop => cartoon ? _hipY - (_toonUpper + _toonPawBottom) : 0;
 
   /// The cartoon's ink line, in metres.
   static const double _ink = 0.009;
@@ -574,7 +590,7 @@ class Luna extends Model {
   /// paw (a big pad behind and three toe beans in front, as the drawings
   /// show when she lifts a foot).
   Vector4 _pawColour(Vector3 p) {
-    if (p.y > -0.15) return _toonCoat;
+    if (p.y > -0.105) return _toonCoat;
     double spot(double x, double z, double rx, double rz) {
       final dx = (p.x - x) / rx, dz = (p.z - z) / rz;
       return dx * dx + dz * dz;
@@ -661,18 +677,19 @@ class Luna extends Model {
     _part(body, holder);
 
     // Legs: one upper and one lower mesh, shared by all four.
-    final upper = sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
-        color: (p) => _coatOf(p, _coat, _upperLeg));
-    final lower = sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
-        color: (p) => cartoon ? _pawColour(p) : _coatOf(p, _coat, _lowerLeg));
+    final upper = cartoon
+        ? sdfMesh(_toonUpperLeg, Vector3(-0.09, -0.2, -0.09), Vector3(0.09, 0.13, 0.09), 0.006, color: (_) => _toonCoat)
+        : sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
+            color: (p) => _coatOf(p, _coat, _upperLeg));
+    final lower = cartoon
+        ? sdfMesh(_toonLowerLeg, Vector3(-0.09, -0.15, -0.09), Vector3(0.09, 0.11, 0.13), 0.006, color: _pawColour)
+        : sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
+            color: (p) => _coatOf(p, _coat, _lowerLeg));
     for (final hip in _hips) {
       final u = scene.group(parent: _body, position: hip - _centre);
       _part(upper, u);
-      final l = scene.group(parent: u, position: Vector3(0, -_upper, 0));
+      final l = scene.group(parent: u, position: Vector3(0, cartoon ? -_toonUpper : -_upper, 0));
       _part(lower, l);
-      // Short, stubby legs for the cartoon (and the body lowered to match,
-      // in _pose).
-      if (cartoon) scene.setScale(u, Vector3(1.08, _legScale, 1.08));
       _upperLegs.add(u);
       _lowerLegs.add(l);
     }
