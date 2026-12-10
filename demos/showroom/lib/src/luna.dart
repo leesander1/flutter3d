@@ -323,12 +323,12 @@ List<_Tuft> _makeTailTufts() {
       // Swept back along the tail, so they fan out like a feather duster.
       final dir = (out0 * 0.55 + t * 1.6)..normalize();
       final l = (0.05 + 0.07 * s) * (0.75 + 0.5 * _hash(i++, 9, 2));
-      out.add((a: c + out0 * 0.012, b: c + out0 * 0.012 + dir * l, ra: 0.032, rb: 0.004));
+      out.add((a: c + out0 * 0.012, b: c + out0 * 0.012 + dir * l * 0.85, ra: 0.034, rb: 0.012));
     }
   }
   final tip = _spine(1);
   final t = (tip - _spine(0.97))..normalize();
-  out.add((a: tip, b: tip + t * 0.1, ra: 0.03, rb: 0.003));
+  out.add((a: tip, b: tip + t * 0.08, ra: 0.034, rb: 0.014));
   return out;
 }
 
@@ -343,7 +343,7 @@ double _toonTailField(Vector3 p) {
     d = smoothUnion(d, sdCapsule(p, _spine(s0), _spine(s1), r(s0), r(s1)), 0.02);
   }
   // Blended wide, so the tufts merge into one bush with pointed tips.
-  return _withTufts(p, d, _tailTufts, blend: 0.025, reach: 0.1);
+  return _withTufts(p, d, _tailTufts, blend: 0.03, reach: 0.1);
 }
 
 /// The tail: a tapering plume curling up, in the tail's frame.
@@ -695,13 +695,14 @@ class Luna extends Model {
         tube(ink, pt(k / 8), pt((k + 1) / 8), 0.0052, segments: 8);
       }
     }
-    // The beard's hard top edge: an ink arc from cheek to cheek over the
-    // nose, as the drawings have it.
-    Vector3 arc(double t) =>
-        _hitHead(Vector3(0.112 * t, 0.12 - 0.04 * t * t, 0.4), back) +
-        Vector3(0, 0, 0.002);
-    for (int k = 0; k < 24; k++) {
-      tube(ink, arc(-0.95 + 1.9 * k / 24), arc(-0.95 + 1.9 * (k + 1) / 24), 0.0055, segments: 8);
+    // The beard's hard top edge: a rounded arch over the nose that curves
+    // down each side into the beard's own outline, as the drawings have
+    // it. (Seen from the front: half an ellipse from cheek to cheek.)
+    Vector3 arc(double a) =>
+        _hitHead(Vector3(0.148 * math.sin(a), 0.035 + 0.087 * math.cos(a), 0.4), back) + Vector3(0, 0, 0.002);
+    const reachA = 1.75; // a little past the sides, tucking round the cheeks
+    for (int k = 0; k < 32; k++) {
+      tube(ink, arc(-reachA + 2 * reachA * k / 32), arc(-reachA + 2 * reachA * (k + 1) / 32), 0.0055, segments: 8);
     }
     scene.add(ink.build(), parent: _head, surface: _shiny);
     // The nose: a wide rounded triangle, dark brown, with a glint.
