@@ -457,19 +457,6 @@ Vector3 _hitHead(Vector3 from, Vector3 dir) {
   return p;
 }
 
-/// The nearest point on the head's surface to [p] (stepping down the
-/// field's slope), for laying a line along a curved edge a ray from the
-/// front would miss.
-Vector3 _ontoHead(Vector3 p) {
-  var q = p.clone();
-  for (int k = 0; k < 40; k++) {
-    final d = _headField(q);
-    if (d.abs() < 0.0003) break;
-    q -= _headNormal(q) * d;
-  }
-  return q;
-}
-
 /// Where Luna is in each joint: one frame of an animation. Poses blend
 /// linearly, so moves cross-fade.
 class _Pose {
@@ -730,24 +717,6 @@ class Luna extends Model {
       for (int k = 0; k < 8; k++) {
         tube(ink, pt(k / 8), pt((k + 1) / 8), 0.0052, segments: 8);
       }
-    }
-    // The beard's outline, inked by hand as the drawings have it: a loop
-    // over the nose, down both cheeks and round under the chin, wobbling
-    // and a little jagged, its line thicker and thinner as it goes.
-    Vector3 loop(double a) {
-      final up = math.cos(a) > 0;
-      final wobble = 1 + 0.08 * (_noise(a * 2.2 + 5, 1, 3) - 0.5) + 0.03 * math.sin(a * 21) * math.sin(a * 7 + 1);
-      final x = 0.15 * math.sin(a) * wobble;
-      final y = 0.035 + (up ? 0.088 : 0.105) * math.cos(a) * wobble;
-      // On the beard's surface nearest that point (seen from the front it
-      // runs round the beard's edge), lifted clear of it.
-      final q = _ontoHead(Vector3(x, y, 0.23));
-      return q + _headNormal(q) * 0.002;
-    }
-    const steps = 72;
-    for (int k = 0; k < steps; k++) {
-      final a0 = 2 * math.pi * k / steps, a1 = 2 * math.pi * (k + 1) / steps;
-      tube(ink, loop(a0), loop(a1), 0.0048 + 0.0016 * math.sin(a0 * 5 + 0.7).abs(), segments: 8);
     }
     scene.add(ink.build(), parent: _head, surface: _shiny);
     // The nose: a wide rounded triangle, dark brown, with a glint.
