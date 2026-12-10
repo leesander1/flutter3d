@@ -152,6 +152,22 @@ double _innerEar(Vector3 p, double s) {
 /// frame: the ears are their own flaps on these hinges, so they can flop.
 final List<Vector3> _earHinges = <Vector3>[Vector3(0.14, 0.165, 0.03), Vector3(-0.14, 0.165, 0.03)];
 
+/// The cartoon's ears hang from higher up, at the top corners of the head.
+final List<Vector3> _toonEarHinges = <Vector3>[Vector3(0.135, 0.245, 0.015), Vector3(-0.135, 0.245, 0.015)];
+
+/// The cartoon ear in its hinge's frame: a big fluffy flap lying against
+/// the side of the head from its top corner down to the jaw, widest near
+/// the bottom, as the drawings frame her face with them.
+double _toonEarShape(Vector3 p, double s) {
+  final c = Vector3(s * 0.022, -0.13, -0.005);
+  var d = sdEllipsoid(_turnZ(p, c, -s * 0.1), c, Vector3(0.048, 0.15, 0.092));
+  // Fuller toward the bottom.
+  d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.03, -0.2, 0), Vector3(0.045, 0.075, 0.1)), 0.04);
+  // Its top tucked into the head.
+  d = smoothUnion(d, sdSphere(p, Vector3(-s * 0.012, -0.01, 0), 0.05), 0.03);
+  return d;
+}
+
 /// An ear in its hinge's frame: a long flap hanging beside the cheek,
 /// tilted out a little, its top tucked into the head. [s] is 1 for the
 /// left ear, -1 for the right.
@@ -163,10 +179,11 @@ double _earShape(Vector3 p, double s) {
 }
 
 double _earField(Vector3 p, double s) {
-  final d = _earShape(p, s);
   if (_cartoonCoat) {
+    final d = _toonEarShape(p, s);
     return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), s > 0 ? _leftEarTufts : _rightEarTufts);
   }
+  final d = _earShape(p, s);
   return d.abs() > 0.03 ? d : d - 0.01 * _fur(p);
 }
 
@@ -293,15 +310,18 @@ double _beardField(Vector3 p) {
   return _withTufts(p, d.abs() > 0.03 ? d : d - 0.004 * _fur(p), _beardTufts, reach: 0.06);
 }
 
-/// The cartoon ear: the flap, with wisps fanning from its lower edge and
-/// back.
+/// The cartoon ear's jagged edge: wisps round its bottom and up its back,
+/// lying back along it.
 List<_Tuft> _earTufts(double s) => <_Tuft>[
-  for (int k = 0; k < 8; k++)
+  for (int k = 0; k < 13; k++)
     () {
-      final z = -0.065 + 0.13 * k / 7;
-      final base = Vector3(s * 0.03, -0.215, z * 0.9);
-      final dir = Vector3(s * 0.25, -1, z * 6)..normalize();
-      return (a: base, b: base + dir * (0.028 + 0.016 * _hash(k, s.round(), 5)), ra: 0.02, rb: 0.004);
+      // From up the back edge (-z) round the bottom to its front corner
+      // (+z); the front edge by the face stays smooth.
+      final a = -1.9 + 2.9 * k / 12;
+      final y = -0.14 - 0.12 * math.cos(a), z = 0.1 * math.sin(a);
+      final base = Vector3(s * 0.034, y, z);
+      final dir = Vector3(s * 0.2, -math.cos(a) - 0.5, math.sin(a))..normalize();
+      return (a: base, b: base + dir * (0.022 + 0.014 * _hash(k, s.round(), 5)), ra: 0.02, rb: 0.004);
     }(),
 ];
 final List<_Tuft> _leftEarTufts = _earTufts(1), _rightEarTufts = _earTufts(-1);
@@ -424,12 +444,30 @@ Vector3 _headNormal(Vector3 p) {
 /// Where a ray from [from] along [dir] first meets the head's surface.
 Vector3 _hitHead(Vector3 from, Vector3 dir) {
   var p = from.clone();
+  var travelled = 0.0;
   for (int k = 0; k < 300; k++) {
     final d = _headField(p);
     if (d < 0.0005) break;
-    p += dir * math.max(d * 0.8, 0.0008);
+    final step = math.max(d * 0.8, 0.0008);
+    p += dir * step;
+    // A miss: stop rather than march off for ever.
+    travelled += step;
+    if (travelled > 1) break;
   }
   return p;
+}
+
+/// The nearest point on the head's surface to [p] (stepping down the
+/// field's slope), for laying a line along a curved edge a ray from the
+/// front would miss.
+Vector3 _ontoHead(Vector3 p) {
+  var q = p.clone();
+  for (int k = 0; k < 40; k++) {
+    final d = _headField(q);
+    if (d.abs() < 0.0003) break;
+    q -= _headNormal(q) * d;
+  }
+  return q;
 }
 
 /// Where Luna is in each joint: one frame of an animation. Poses blend
@@ -631,17 +669,15 @@ class Luna extends Model {
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;
       final field = i == 0 ? _leftEar : _rightEar;
-      final ear = sdfMesh(field, Vector3(s > 0 ? -0.1 : -0.15, -0.33, -0.14), Vector3(s > 0 ? 0.15 : 0.1, 0.07, 0.14), 0.006,
+      final ear = sdfMesh(field, Vector3(s > 0 ? -0.1 : -0.15, -0.35, -0.16), Vector3(s > 0 ? 0.15 : 0.1, 0.07, 0.16), 0.006,
           color: (p) {
             // A lighter, warm tan on the inside of the ear.
             final k = _innerEar(p, s);
             if (cartoon) return _toonCoat;
             return _coatAt(p, k > 0 ? _coatDark + (_innerEarTan - _coatDark) * k : _coatDark, field);
           });
-      final g = scene.group(parent: _head, position: _earHinges[i]);
+      final g = scene.group(parent: _head, position: (cartoon ? _toonEarHinges : _earHinges)[i]);
       _part(ear, g);
-      // The drawings' ears are shorter, rounder clumps.
-      if (cartoon) scene.setScale(g, Vector3(1.15, 0.78, 1.15));
       _ears.add(g);
     }
     _face();
@@ -695,14 +731,23 @@ class Luna extends Model {
         tube(ink, pt(k / 8), pt((k + 1) / 8), 0.0052, segments: 8);
       }
     }
-    // The beard's hard top edge: a rounded arch over the nose that curves
-    // down each side into the beard's own outline, as the drawings have
-    // it. (Seen from the front: half an ellipse from cheek to cheek.)
-    Vector3 arc(double a) =>
-        _hitHead(Vector3(0.148 * math.sin(a), 0.035 + 0.087 * math.cos(a), 0.4), back) + Vector3(0, 0, 0.002);
-    const reachA = 1.75; // a little past the sides, tucking round the cheeks
-    for (int k = 0; k < 32; k++) {
-      tube(ink, arc(-reachA + 2 * reachA * k / 32), arc(-reachA + 2 * reachA * (k + 1) / 32), 0.0055, segments: 8);
+    // The beard's outline, inked by hand as the drawings have it: a loop
+    // over the nose, down both cheeks and round under the chin, wobbling
+    // and a little jagged, its line thicker and thinner as it goes.
+    Vector3 loop(double a) {
+      final up = math.cos(a) > 0;
+      final wobble = 1 + 0.08 * (_noise(a * 2.2 + 5, 1, 3) - 0.5) + 0.03 * math.sin(a * 21) * math.sin(a * 7 + 1);
+      final x = 0.15 * math.sin(a) * wobble;
+      final y = 0.035 + (up ? 0.088 : 0.105) * math.cos(a) * wobble;
+      // On the beard's surface nearest that point (seen from the front it
+      // runs round the beard's edge), lifted clear of it.
+      final q = _ontoHead(Vector3(x, y, 0.23));
+      return q + _headNormal(q) * 0.002;
+    }
+    const steps = 72;
+    for (int k = 0; k < steps; k++) {
+      final a0 = 2 * math.pi * k / steps, a1 = 2 * math.pi * (k + 1) / steps;
+      tube(ink, loop(a0), loop(a1), 0.0048 + 0.0016 * math.sin(a0 * 5 + 0.7).abs(), segments: 8);
     }
     scene.add(ink.build(), parent: _head, surface: _shiny);
     // The nose: a wide rounded triangle, dark brown, with a glint.
@@ -1083,7 +1128,7 @@ class Luna extends Model {
     final r = h.getRotation()..transpose(); // world to head
     for (int i = 0; i < 2; i++) {
       final side = i == 0 ? 1.0 : -1.0;
-      final at = h.transformed3(_earHinges[i].clone());
+      final at = h.transformed3((cartoon ? _toonEarHinges : _earHinges)[i].clone());
       // The hinge's acceleration, smoothed (from its last two moves).
       final last = _earPos[i];
       if (last != null) {
