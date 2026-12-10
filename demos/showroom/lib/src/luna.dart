@@ -153,7 +153,7 @@ double _innerEar(Vector3 p, double s) {
 final List<Vector3> _earHinges = <Vector3>[Vector3(0.14, 0.165, 0.03), Vector3(-0.14, 0.165, 0.03)];
 
 /// The cartoon's ears hang from higher up, at the top corners of the head.
-final List<Vector3> _toonEarHinges = <Vector3>[Vector3(0.15, 0.245, 0.02), Vector3(-0.15, 0.245, 0.02)];
+final List<Vector3> _toonEarHinges = <Vector3>[Vector3(0.143, 0.215, 0.02), Vector3(-0.143, 0.215, 0.02)];
 
 /// The cartoon ear in its hinge's frame: a big fluffy flap lying against
 /// the side of the head from its top corner down to the jaw, widest near
@@ -165,7 +165,7 @@ double _toonEarShape(Vector3 p, double s) {
   d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.03, -0.2, 0), Vector3(0.045, 0.075, 0.1)), 0.04);
   // Its top rounded over onto the head, standing a little proud of it, so
   // the ink line between ear and face runs all the way up.
-  d = smoothUnion(d, sdEllipsoid(p, Vector3(s * 0.005, -0.015, 0), Vector3(0.042, 0.05, 0.075)), 0.03);
+  d = smoothUnion(d, sdEllipsoid(p, Vector3(-s * 0.004, -0.02, 0), Vector3(0.036, 0.045, 0.07)), 0.03);
   return d;
 }
 
