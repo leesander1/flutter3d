@@ -538,6 +538,9 @@ class _Pose {
 
 enum _Move { stand, walk, run, sit, bow }
 
+/// Luna's gaits and poses, for [Luna.gait] (in the same order as _Move).
+enum LunaGait { stand, walk, run, sit, bow }
+
 class Luna extends Model {
   /// [cartoon]: drawn like the 2D art (Luna World's sprites and the
   /// books): flat colour in two bands of light, an ink outline, and a
@@ -655,6 +658,22 @@ class Luna extends Model {
 
   /// Start [m], or back to standing if she is already doing it.
   void _go(_Move m) => _move = _move == m ? _Move.stand : m;
+
+  /// What she is doing, for a game driving her: she eases from one gait to
+  /// the next.
+  LunaGait get gait => LunaGait.values[_move.index];
+  set gait(LunaGait g) => _move = _Move.values[g.index];
+
+  /// Jump, if she is standing, walking or running.
+  void jump() {
+    if (_jump < 0 && _move != _Move.sit && _move != _Move.bow) _jump = 0;
+  }
+
+  /// Bark once.
+  void bark() => _barkFor = 0.75;
+
+  /// Tilt her head, as if asking a question.
+  void tiltHead() => _tiltFor = 1.8;
 
   @override
   void build() {
