@@ -15,6 +15,7 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter3d_engine/flutter3d.dart';
 import 'package:flutter3d_engine/modeling.dart';
 
@@ -583,10 +584,35 @@ class Luna extends Model {
   /// The cartoon's ink line, in metres.
   static const double _ink = 0.009;
 
-  /// Add [mesh] under [parent], and its ink line for the cartoon.
-  void _part(Mesh mesh, Entity parent) {
+  /// The cartoon's meshes by part. They're always the same and take a second
+  /// or more to model, so every cartoon Luna shares one set.
+  static final Map<String, Mesh> _cartoonMeshes = {};
+  static Future<void>? _warming;
+
+  /// Model the cartoon's meshes ahead of time, off the main thread, so the
+  /// next [Luna.cartoon] builds at once. Safe to call again.
+  static Future<void> warmCartoon() => _warming ??= () async {
+        if (_cartoonMeshes.isNotEmpty) return;
+        final made = await compute(_modelCartoon, null);
+        made.forEach((key, mesh) => _cartoonMeshes.putIfAbsent(key, () => mesh));
+      }();
+
+  static Map<String, Mesh> _modelCartoon(void _) {
+    Luna.cartoon(Scene3D()).build();
+    return _cartoonMeshes;
+  }
+
+  /// The mesh for part [key]: modelled by [make], once for the cartoon.
+  Mesh _shape(String key, Mesh Function() make) => cartoon ? _cartoonMeshes.putIfAbsent(key, make) : make();
+
+  /// Add part [key], modelled by [make], under [parent], and its ink line
+  /// for the cartoon.
+  void _part(String key, Entity parent, Mesh Function() make) {
+    final mesh = _shape(key, make);
     scene.add(mesh, parent: parent, surface: _furSurface);
-    if (cartoon) scene.add(outlineShell(mesh, _ink), parent: parent, surface: outlineSurface());
+    if (cartoon) {
+      scene.add(_shape('$key ink', () => outlineShell(mesh, _ink)), parent: parent, surface: outlineSurface());
+    }
   }
 
   /// The cartoon's lower leg: the coat, with dark pads on the sole of the
@@ -734,24 +760,24 @@ class Luna extends Model {
     // on it.
     _body = scene.group(parent: root, position: _centre);
     final holder = _bodyHolder = scene.group(parent: _body, position: -_centre);
-    final body = sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
+    Mesh body() => sdfMesh(_bodyField, Vector3(-0.23, 0.17, -0.43), Vector3(0.23, 0.73, 0.43), 0.007,
         color: (p) => _coatOf(p, _coat, _bodyField));
-    _part(body, holder);
+    _part('body', holder, body);
 
     // Legs: one upper and one lower mesh, shared by all four.
-    final upper = cartoon
+    late final upper = cartoon
         ? sdfMesh(_toonUpperLeg, Vector3(-0.09, -0.2, -0.09), Vector3(0.09, 0.13, 0.09), 0.006, color: (_) => _toonCoat)
         : sdfMesh(_upperLeg, Vector3(-0.09, -0.21, -0.09), Vector3(0.09, 0.13, 0.09), 0.006,
             color: (p) => _coatOf(p, _coat, _upperLeg));
-    final lower = cartoon
+    late final lower = cartoon
         ? sdfMesh(_toonLowerLeg, Vector3(-0.09, -0.15, -0.09), Vector3(0.09, 0.11, 0.13), 0.006, color: _pawColour)
         : sdfMesh(_lowerLeg, Vector3(-0.09, -0.19, -0.09), Vector3(0.09, 0.09, 0.13), 0.006,
             color: (p) => _coatOf(p, _coat, _lowerLeg));
     for (final hip in _hips) {
       final u = scene.group(parent: _body, position: hip - _centre);
-      _part(upper, u);
+      _part('upper', u, () => upper);
       final l = scene.group(parent: u, position: Vector3(0, cartoon ? -_toonUpper : -_upper, 0));
-      _part(lower, l);
+      _part('lower', l, () => lower);
       _upperLegs.add(u);
       _lowerLegs.add(l);
     }
@@ -759,7 +785,7 @@ class Luna extends Model {
     _head = scene.group(parent: _body, position: _headPivot - _centre);
     // The drawings give her a big, chibi head.
     if (cartoon) scene.setScale(_head, Vector3.all(1.32));
-    final head = cartoon
+    Mesh head() => cartoon
         ? sdfMesh(_toonHeadField, Vector3(-0.27, -0.17, -0.2), Vector3(0.27, 0.43, 0.32), 0.006, color: (_) => _toonCoat)
         : sdfMesh(_headField, Vector3(-0.21, -0.17, -0.15), Vector3(0.21, 0.34, 0.32), 0.006,
         color: (p) {
@@ -768,18 +794,18 @@ class Luna extends Model {
           final b = cartoon ? 0.0 : _onBrow(p);
           return b > 0 ? c + (_browColour - c) * b : c;
         });
-    _part(head, _head);
+    _part('head', _head, head);
     if (cartoon) {
       // The beard, its own part so it gets its own ink line over the face.
-      final beard = sdfMesh(_beardField, Vector3(-0.2, -0.08, 0.04), Vector3(0.2, 0.16, 0.32), 0.005,
+      Mesh beard() => sdfMesh(_beardField, Vector3(-0.2, -0.08, 0.04), Vector3(0.2, 0.16, 0.32), 0.005,
           color: (_) => _toonMuzzle);
-      _part(beard, _head);
+      _part('beard', _head, beard);
     }
     // The ears, each on its hinge, a shade darker.
     for (int i = 0; i < 2; i++) {
       final s = i == 0 ? 1.0 : -1.0;
       final field = i == 0 ? _leftEar : _rightEar;
-      final ear = sdfMesh(field, Vector3(s > 0 ? -0.1 : -0.15, -0.35, -0.16), Vector3(s > 0 ? 0.15 : 0.1, 0.07, 0.16), 0.006,
+      Mesh ear() => sdfMesh(field, Vector3(s > 0 ? -0.1 : -0.15, -0.35, -0.16), Vector3(s > 0 ? 0.15 : 0.1, 0.07, 0.16), 0.006,
           color: (p) {
             // A lighter, warm tan on the inside of the ear.
             final k = _innerEar(p, s);
@@ -787,17 +813,17 @@ class Luna extends Model {
             return _coatAt(p, k > 0 ? _coatDark + (_innerEarTan - _coatDark) * k : _coatDark, field);
           });
       final g = scene.group(parent: _head, position: (cartoon ? _toonEarHinges : _earHinges)[i]);
-      _part(ear, g);
+      _part('ear $i', g, ear);
       _ears.add(g);
     }
     _face();
 
     _tail = scene.group(parent: _body, position: _tailPivot - _centre);
-    final tail = cartoon
+    Mesh tail() => cartoon
         ? sdfMesh(_toonTailField, Vector3(-0.16, -0.08, -0.3), Vector3(0.16, 0.4, 0.14), 0.006, color: (_) => _toonCoat)
         : sdfMesh(_tailField, Vector3(-0.08, -0.08, -0.17), Vector3(0.08, 0.27, 0.1), 0.006,
             color: (p) => _coatOf(p, _coat, _tailField));
-    _part(tail, _tail);
+    _part('tail', _tail, tail);
     // The drawings' tail is a big, proud plume.
     if (cartoon) scene.setScale(_tail, Vector3.all(1.3));
     _pose(0);
@@ -807,6 +833,13 @@ class Luna extends Model {
   /// eyes with a glint, a tick over each, a wide rounded button nose in dark
   /// brown, and a line from it down into a big upturned smile.
   void _cartoonFace() {
+    if (!_cartoonMeshes.containsKey('glint')) _shapeCartoonFace();
+    scene.add(_cartoonMeshes['face']!, parent: _head, surface: _shiny);
+    _part('nose', _head, () => _cartoonMeshes['nose']!);
+    scene.add(_cartoonMeshes['glint']!, parent: _head, surface: Surface(unlit: true, castsShadow: false));
+  }
+
+  void _shapeCartoonFace() {
     final back = Vector3(0, 0, -1);
     final ink = MeshBuilder()..color = _black;
     // A flattened ellipsoid lying on the head at [at], facing out along
@@ -841,20 +874,19 @@ class Luna extends Model {
         tube(ink, pt(k / 8), pt((k + 1) / 8), 0.0052, segments: 8);
       }
     }
-    scene.add(ink.build(), parent: _head, surface: _shiny);
+    _cartoonMeshes['face'] = ink.build();
     // The nose: a wide rounded triangle, dark brown, with a glint.
     final nb = MeshBuilder()..color = rgb(0.09, 0.06, 0.05);
     nb.withTransform(Matrix4.compose(nose + Vector3(0, 0.004, -0.008), Quaternion.identity(), Vector3(0.034, 0.022, 0.026)),
         () => nb.sphere(Vector3.zero(), 1, segments: 24, rings: 14));
     nb.withTransform(Matrix4.compose(nose + Vector3(0, -0.009, -0.006), Quaternion.identity(), Vector3(0.017, 0.016, 0.022)),
         () => nb.sphere(Vector3.zero(), 1, segments: 18, rings: 10));
-    final noseMesh = nb.build();
-    _part(noseMesh, _head);
+    _cartoonMeshes['nose'] = nb.build();
     final glint = MeshBuilder()..color = rgb(0.5, 0.45, 0.45);
     glint.withTransform(
         Matrix4.compose(nose + Vector3(-0.009, 0.015, 0.01), Quaternion.axisAngle(Vector3(1, 0, 0), -0.6), Vector3(0.009, 0.005, 0.004)),
         () => glint.sphere(Vector3.zero(), 1, segments: 12, rings: 8));
-    scene.add(glint.build(), parent: _head, surface: Surface(unlit: true, castsShadow: false));
+    _cartoonMeshes['glint'] = glint.build();
   }
 
   void _face() {
@@ -898,7 +930,6 @@ class Luna extends Model {
     // that hangs out of it.
     _smile = _hitHead(Vector3(0, 0.05, 0.4), back);
     _mouthOpen = scene.group(parent: _head, position: _smile);
-    final m = MeshBuilder()..color = rgb(0.32, 0.06, 0.08);
     const w = 0.05, depth = 0.072, nu = 18, nv = 10;
     Vector3 on(double u, double v) {
       final x = u * w;
@@ -908,6 +939,8 @@ class Luna extends Model {
       // Lifted off the skin (clear of the fur) along its normal.
       return s + _headNormal(s) * 0.004 - _smile;
     }
+    Mesh mouth() {
+    final m = MeshBuilder()..color = rgb(0.32, 0.06, 0.08);
     final grid = <List<Vector3>>[
       for (int j = 0; j <= nv; j++) <Vector3>[for (int i = 0; i <= nu; i++) on(-1 + 2 * i / nu, j / nv)],
     ];
@@ -918,7 +951,10 @@ class Luna extends Model {
         m.tri(grid[j][i], grid[j + 1][i + 1], grid[j][i + 1]);
       }
     }
-    scene.add(m.build(), parent: _mouthOpen, surface: Surface(specular: 0.25, shininess: 20, doubleSided: true));
+    return m.build();
+    }
+
+    scene.add(_shape('mouth', mouth), parent: _mouthOpen, surface: Surface(specular: 0.25, shininess: 20, doubleSided: true));
     // The tongue, as in the drawing: a pink half-moon lying in the bottom
     // of the open mouth, curving with the muzzle and peeking just past the
     // lower lip, with a soft crease down its middle. It opens and shuts
@@ -937,6 +973,7 @@ class Luna extends Model {
       return s + _headNormal(s) * lift - _smile;
     }
 
+    Mesh tongue() {
     final tg = MeshBuilder();
     final tGrid = <List<Vector3>>[
       for (int j = 0; j <= tv; j++) <Vector3>[for (int i = 0; i <= tu; i++) tongueAt(-1 + 2 * i / tu, j / tv)],
@@ -952,8 +989,11 @@ class Luna extends Model {
         tg.tri(tGrid[j][i], tGrid[j + 1][i + 1], tGrid[j][i + 1], color: col);
       }
     }
+    return tg.build();
+    }
+
     // The cartoon's tongue is flat bright pink, as drawn.
-    scene.add(tg.build(),
+    scene.add(_shape('tongue', tongue),
         parent: _mouthOpen,
         surface: cartoon
             ? Surface(unlit: true, doubleSided: true, castsShadow: false)
