@@ -6,6 +6,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "flutter3d",
+  "routes": [{ "pattern": "flutter3d.lsander.app", "custom_domain": true }],
+  "workers_dev": true,
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./build/web",

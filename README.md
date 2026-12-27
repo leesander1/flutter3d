@@ -14,7 +14,7 @@ No game assets are needed: every model in the demos below is built in code.
 
 On pub.dev it is [`flutter3d_engine`](https://pub.dev/packages/flutter3d_engine)
 (`flutter pub add flutter3d_engine`). The website, with live examples and the
-guides, is <https://flutter3d.leesander.workers.dev>.
+guides, is <https://flutter3d.lsander.app>.
 
 > **Status: 0.1.0, early release.** The API may still change between minor
 > versions. See [docs/STATUS.md](docs/STATUS.md) for what is verified, on
