@@ -169,8 +169,9 @@ class IsoModelInstance {
   double depth = 0;
 
   /// Height above the ground (tile heights), drawing scale about the
-  /// anchor, and 0..1 red hit flash.
-  double lift = 0, pop = 1, flash = 0;
+  /// anchor, 0..1 red hit flash, and 0..1 soft amber glow (an idle building
+  /// that needs a worker pulses this, see [PolisFx.idleGlow]).
+  double lift = 0, pop = 1, flash = 0, glow = 0;
 }
 
 /// A model rasterized for one camera pose: [image] covers [rect] (logical
@@ -416,6 +417,15 @@ class IsoModelPainter {
           ui.Paint()
             ..colorFilter = ui.ColorFilter.mode(
                 ui.Color.fromRGBO(255, 70, 50, 0.65 * it.flash), ui.BlendMode.srcATop));
+      body();
+      canvas.restore();
+    } else if (it.glow > 0) {
+      // A "needs a worker" idle building: a soft amber pulse over the model.
+      canvas.saveLayer(
+          null,
+          ui.Paint()
+            ..colorFilter = ui.ColorFilter.mode(
+                ui.Color.fromRGBO(255, 190, 90, 0.35 * it.glow), ui.BlendMode.srcATop));
       body();
       canvas.restore();
     } else {
