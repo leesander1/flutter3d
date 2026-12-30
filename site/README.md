@@ -41,7 +41,7 @@ tool/build.sh                 # build/web: the app and /api/
 tool/deploy.sh                # publish build/web to Cloudflare
 ```
 
-The site is live at https://flutter3d.leesander.workers.dev.
+The site is live at https://flutter3d.lsander.app.
 
 Cloudflare now hosts new Pages projects as Workers with static assets.
 `wrangler.jsonc` names the project (`flutter3d`) and serves `build/web`
